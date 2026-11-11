@@ -630,7 +630,7 @@ public class ParkingFrame {
         split.setDividerSize(10);
         split.setBorder(null);
 
-        split.setPreferredSize(new Dimension(900, 560));
+        split.setPreferredSize(new Dimension(900, 620));
         lichSuPanel.setPreferredSize(new Dimension(900, 300));
 
         panel.add(split, BorderLayout.CENTER);
