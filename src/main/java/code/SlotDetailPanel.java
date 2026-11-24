@@ -134,31 +134,49 @@ public class SlotDetailPanel extends JPanel {//Định nghĩa từ Jpanel
         });
         timerGui.start();
     }
+    // Thêm hàm setTieuDe để dùng bên ParkingFrame
+    public void setTieuDe(String tieuDe) {
+        maViTri.setText(tieuDe);
+    }
 
-    //Cập nhật toàn bộ phiếu theo vị trí được chọn
+    // Cập nhật toàn bộ phiếu theo vị trí được chọn
     public void capNhat(ParkingSlot viTri) {
         viTriHienTai = viTri;
+
+        //case 1: Không có ô nào được chọn (Chuyển Tab)
         if (viTri == null) {
             maViTri.setText("--");
-            daGuiHienThi.setText("--");
             trangThai.setText("CHƯA CHỌN");
             trangThai.setForeground(new Color(177, 161, 161));
+            thongTinViTri.setText("Chọn một ô để xem chi tiết");
+
+            bienSoHienThi.setVisible(false);
+            phiHienThi.setVisible(false);
+            loaiXeHienThi.setText("--");
+            gioVaoHienThi.setText("--");
+            daGuiHienThi.setText("--");
             return;
         }
-        maViTri.setText(viTri.getId());
+
+//        //auto gán tiêu đề cho Ô tô (Xe máy sẽ được ParkingFrame ghi đè sau)
+//        if (viTri.getId().startsWith("A")) {
+//            maViTri.setText(viTri.getId() + " - Ô TÔ");
+//        }
+
+        //case 2: Ô đang trống (Sẵn sàng nhận xe)
         if (viTri.isEmpty()) {
             trangThai.setText("TRỐNG");
-            daGuiHienThi.setText("--");
             trangThai.setForeground(new Color(31, 230, 71));
             thongTinViTri.setText("Sẵn sàng nhận xe.");
 
             bienSoHienThi.setVisible(false);
             phiHienThi.setVisible(false);
-
             loaiXeHienThi.setText("--");
             gioVaoHienThi.setText("--");
-
-        } else {
+            daGuiHienThi.setText("--");
+        }
+        //case 3: Ô đã có xe -> hiển thị chi tiết
+        else {
             Vehicle xe = viTri.getVehicle();
 
             trangThai.setText("ĐANG CÓ XE");
@@ -167,27 +185,18 @@ public class SlotDetailPanel extends JPanel {//Định nghĩa từ Jpanel
 
             bienSoHienThi.setText(xe.getBienSo());
             bienSoHienThi.setVisible(true);
-
             loaiXeHienThi.setText(xe.getLoaiXe());
 
-            String gioVao = viTri.getThoiGianVao()
-                    .format(DateTimeFormatter.ofPattern(
-                            "HH:mm:ss dd/MM/yyyy"
-                    ));
+            String gioVao = viTri.getThoiGianVao().format(DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"));
             gioVaoHienThi.setText(gioVao);
             capNhatThoiGianGui();
 
-            String tien = String.format(
-                    Locale.US, "%,d", viTri.getPhiGui()
-            ).replace(",", ".");
-
+            String tien = String.format(Locale.US, "%,d", viTri.getPhiGui()).replace(",", ".");
             phiHienThi.setText(tien + "đ");
             phiHienThi.setVisible(true);
         }
-
-        revalidate();
-        repaint();
     }
+
 
     private void capNhatThoiGianGui() {//tính thời gian gửi của xe để hiển thị
         if (viTriHienTai == null || viTriHienTai.isEmpty()) {
