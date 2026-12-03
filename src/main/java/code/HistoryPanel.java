@@ -281,8 +281,8 @@ public class HistoryPanel extends JPanel {
             Vehicle xe = ve.getVehicle();
             boolean dangGui = ve.isActive();
 
-            // 1. Mã số vé (định dạng 4 chữ số giống HTML: 0001, 0002...)
-            String maVe = String.format("%04d", i + 1);
+            // 1. Mã số vé (đồng bộ từ ParkingTicket: VT-xxxx cho vé định kỳ, VL-xxxx cho vé lượt)
+            String maVe = ve.getMaVeHienThi();
 
             // 2. Giờ vào & Giờ ra
             LocalDateTime gioVao = ve.getGioVao();
@@ -290,17 +290,23 @@ public class HistoryPanel extends JPanel {
             String chuoiGioVao = dinhDangMocThoiGian(gioVao);
             String chuoiGioRa = dangGui ? "--" : dinhDangMocThoiGian(ve.getGioRa());
 
-            // 3. Biển số, Loại xe, Vị trí
+            // 3. Biển số, Loại xe, Vị trí (ẩn mã M1..M50 của khu xe máy thành "--")
             String bienSo = (xe != null) ? xe.getBienSo() : "--";
             String loaiXe = (xe != null) ? xe.getLoaiXe() : "--";
-            String viTri = ve.getMaViTri();
+            String viTri = (ve.getMaViTri() != null && ve.getMaViTri().startsWith("M"))
+                    ? "--"
+                    : ve.getMaViTri();
 
             // 4. Thời gian gửi (VD: 2h15p hoặc 48p)
             String thoiGianGui = tinhChuoiThoiGianGui(gioVao, mocKetThuc);
 
             // 5. Phí gửi (sử dụng đúng phương thức tinhPhi có sẵn của Vehicle nếu xe đang gửi)
+            // Nếu là xe vé định kỳ thì hiển thị 0đ kèm loại vé (mã VT đã hiện ở cột VÉ)
             String chuoiPhi;
-            if (dangGui) {
+            if (ve.isVeDinhKy()) {
+                chuoiPhi = "<html><font color='#1FE647'>0đ</font> "
+                        + "<font color='#98A2A8' size='3'>(" + ve.getLoaiVeDinhKy() + ")</font></html>";
+            } else if (dangGui) {
                 long phiTamTinh = (xe != null) ? xe.tinhPhi(gioVao, mocKetThuc) : 0;
                 chuoiPhi = "<html>" + dinhDangTien.format(phiTamTinh) + "đ "
                         + "<font color='#98A2A8' size='3'>tạm tính</font></html>";

@@ -11,6 +11,8 @@ public class ParkingSlotButton extends JButton {
     private final String maViTri;
     private Vehicle xe;
     private LocalDateTime gioVao;
+    private String nhanVeDinhKy;
+
 
     private static final DateTimeFormatter DINH_DANG_GIO =
             DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -22,8 +24,13 @@ public class ParkingSlotButton extends JButton {
 
     // Nhận dữ liệu để cập nhật hình vẽ
     public void capNhat(ParkingSlot viTri) {
+        capNhat(viTri, null);
+    }
+
+    public void capNhat(ParkingSlot viTri, String nhanVeDinhKy) {
         this.xe = viTri.getVehicle();
         this.gioVao = viTri.getThoiGianVao();
+        this.nhanVeDinhKy = nhanVeDinhKy;
 
         setText(null);
         setIcon(null);
@@ -49,6 +56,21 @@ public class ParkingSlotButton extends JButton {
             g2.setFont(AppFonts.bodyBold(12f));
             g2.setColor(new Color(233, 232, 223));
             g2.drawString(maViTri, 10, 18);
+            // 1b.tem nhận diện xe vé định kỳ ở góc phải trên
+            if (xe != null && nhanVeDinhKy != null) {
+                String tag = nhanVeDinhKy.toUpperCase(Locale.ROOT);
+                g2.setFont(AppFonts.bodyBold(10f));
+                FontMetrics fmTag = g2.getFontMetrics();
+                int tagW = fmTag.stringWidth(tag) + 10;
+                int tagH = 16;
+                int tagX = w - tagW - 8;
+                int tagY = 6;
+
+                g2.setColor(new Color(31, 127, 70));
+                g2.fillRoundRect(tagX, tagY, tagW, tagH, 6, 6);
+                g2.setColor(Color.WHITE);
+                g2.drawString(tag, tagX + 5, tagY + 12);
+            }
 
             // 2. Ô đang trống
             if (xe == null) {

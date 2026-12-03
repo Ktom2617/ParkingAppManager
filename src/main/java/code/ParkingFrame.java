@@ -15,6 +15,8 @@ public class ParkingFrame {
     private static JButton nutDangChon = null;//nhớ nút hiện đang được chọn.
     private static javax.swing.border.Border vienGoc = null;//nhớ viền trắng ban đầu của nút đó để có thể khôi phục
     private static ParkingSlot viTriDangChon = null;//nhớ parking slot nào đang đc chon
+    private static int sucChuaOtoMax = 12; //sức chứa khu ô tô (đổi động từ tab Cài đặt)
+    private static int sucChuaXeMayMax = 50; //sức chứa khu xe máy (đổi động từ tab Cài đặt)
     public static void createWindow() {
 //        Color MAU_TRONG = new Color(33, 40, 45);//màu của slot khi empty
 //        Color MAU_CO_XE = new Color(72, 68, 45);//màu của slot khi có xe
@@ -62,9 +64,9 @@ public class ParkingFrame {
         nutSuaXe.setFont(AppFonts.bodyBold(15f));
         nutSuaXe.putClientProperty("JButton.buttonType", "roundRect");
         // --- QUẢN LÝ XE MÁY ---
-        ParkingSlot[] baiXeMay = new ParkingSlot[50];
-        for (int i = 0; i < 50; i++) {
-            baiXeMay[i] = new ParkingSlot("M" + (i + 1)); // M1, M2... M50
+        List<ParkingSlot> baiXeMay = new ArrayList<>();
+        for (int i = 0; i < sucChuaXeMayMax; i++) {
+            baiXeMay.add(new ParkingSlot("M" + (i + 1))); //M1, M2... M50(tạm)
         }
         JLabel lblSucChuaXM = new JLabel("Đang gửi: 0 / 50 xe");
         lblSucChuaXM.setFont(AppFonts.bodyBold(16f));
@@ -89,7 +91,7 @@ public class ParkingFrame {
                 ParkingTicket ve = dsVe.get(i);
                 if (ve.isActive() && ve.getMaViTri().startsWith("M")) {
                     dem++;
-                    String idVe = String.format("%04d", i + 1);
+                    String idVe = ve.getMaVeHienThi(); // đồng bộ ID vé từ ParkingTicket
                     String bienSo = ve.getVehicle().getBienSo();
                     String gioVao = ve.getGioVao().format(dfGio);
 
@@ -98,13 +100,18 @@ public class ParkingFrame {
                             ? String.format("%dh%02dp", tongPhut / 60, tongPhut % 60)
                             : (tongPhut % 60) + "p";
 
-                    long phi = ve.getVehicle().tinhPhi(ve.getGioVao(), LocalDateTime.now());
-                    String chuoiPhi = dinhDangTien(phi);
+                    String chuoiPhi;
+                    if (ve.isVeDinhKy()) {
+                        chuoiPhi = "0đ (" + ve.getLoaiVeDinhKy() + ")";
+                    } else {
+                        long phi = ve.getVehicle().tinhPhi(ve.getGioVao(), LocalDateTime.now());
+                        chuoiPhi = dinhDangTien(phi);
+                    }
 
                     modelXeMay.addRow(new Object[]{idVe, bienSo, gioVao, tgGui, chuoiPhi});
                 }
             }
-            lblSucChuaXM.setText("Sức chứa xe máy còn lại: " + (50 - dem) + " / 50");
+            lblSucChuaXM.setText("Sức chứa xe máy còn lại: " + (sucChuaXeMayMax - dem) + " / " + sucChuaXeMayMax);
         };
 //tạo ô nhâp liệu --UPDATE
         JTextField nhapBienSo = new JTextField();
@@ -162,95 +169,115 @@ public class ParkingFrame {
 
         SlotDetailPanel chiTietXe = new SlotDetailPanel();
         Map<ParkingSlot, JButton> nutTheoViTri = new LinkedHashMap<>();//phục vụ search
+//TẠO MAP Ô TÔ
+        List<ParkingSlot> dsSlotOto = new ArrayList<>(); // lưu danh sách slot ô tô theo thứ tự A1..An
 
-        //lặp tạo button
-        for (int i = 1; i <= 12; i++) {//mỗi lần lặp tạo 1 nút mới JButton
-            String id = "A" + i;
-            ParkingSlot parkingSlot = new ParkingSlot(id);
-            if (i == 1) {
-                quanLy.checkIn(parkingSlot, new Car("36A-36367"));//du lieu demo thử, hệ thống quản lý sẽ thục hiện việc check-in xe
-            }
+        // hàm tạo nút cho từng ô đỗ ô tô (dùng chung lúc khởi tạo và lúc tăng sức chứa)
+        java.util.function.Function<ParkingSlot, ParkingSlotButton> taoNutSlotOto = (parkingSlot) -> {
+            String id = parkingSlot.getId();
             ParkingSlotButton slot = new ParkingSlotButton(id);//thêm 1 button
-            nutTheoViTri.put(parkingSlot, slot);
             slot.setFocusPainted(false);
             slot.setFont(AppFonts.bodyBold(14f));
             slot.setForeground(Color.WHITE);
             slot.setForeground(new Color(25, 35, 45));
             slot.setOpaque(true);
+            slot.setPreferredSize(new Dimension(140, 115)); //giữ chiều cao ổn định khi tăng nhiều ô
             slot.setHorizontalTextPosition(SwingConstants.CENTER);
             slot.setVerticalTextPosition(SwingConstants.BOTTOM);
             slot.setIconTextGap(2);//icon nằm phía trên, chữ nằm ở dưới, cách nhau 2 pixel
 
-            capNhatHienThiO(slot, parkingSlot);
+            capNhatHienThiO(slot, parkingSlot, quanLy);
 
             slot.addActionListener(e -> {//gắn một hành động vào nút để Java biết phải làm gì khi người dùng tương tác
-               //Hệ thống xử lý chọn các ô
-                //Nếu trước đó đã chọn ô khác → trả ô cũ về viền trắng gốc
-                        if (nutDangChon != slot) {
-                            if (nutDangChon != null) {
-                                nutDangChon.setBorder(vienGoc);
-                            }
-                //Lưu viền trắng gốc của ô mới và thêm viền vàng vào bên trong
-                vienGoc = slot.getBorder();
+                //hệ thống xử lý chọn các ô
+                //nếu trước đó đã chọn ô khác → trả ô cũ về viền trắng gốc
+                if (nutDangChon != slot) {
+                    if (nutDangChon != null) {
+                        nutDangChon.setBorder(vienGoc);
+                    }
+                    //Lưu viền trắng gốc của ô mới và thêm viền vàng vào bên trong
+                    vienGoc = slot.getBorder();
 
-                            slot.setBorder(BorderFactory.createCompoundBorder(
-                                    vienGoc,
-                                    BorderFactory.createLineBorder(
-                                            new Color(242, 183, 5), 3
-                                    )
-                            ));
-                        };
+                    slot.setBorder(BorderFactory.createCompoundBorder(
+                            vienGoc,
+                            BorderFactory.createLineBorder(
+                                    new Color(242, 183, 5), 3
+                            )
+                    ));
+                };
 
                 nutDangChon = slot;  //Ghi nhớ ô mới là nutDangChon
                 viTriDangChon = parkingSlot;//Ghi nhớ vị chon
                 chonLoaiXe.setSelectedItem("Ô tô");
-                nutTraXe.setEnabled(!parkingSlot.isEmpty());//chọn ô có xe thì nút trả xe được bật. Chọn ô trống thì nút bị khóa
+                nutTraXe.setEnabled(!parkingSlot.isEmpty());//chọn ô có xe thì nút trả xe được bật. chọn ô trống thì nút bị khóa
                 nutNhanXe.setEnabled(parkingSlot.isEmpty());//choọn ô trống thì bật nút này lên
                 nutSuaXe.setEnabled(!parkingSlot.isEmpty());//ô có xe thì bật nút
                 formNhanXe.setVisible(parkingSlot.isEmpty());//chỉ hiện form khi ô trống
-                chiTietXe.capNhat(viTriDangChon);//cap nhat thong tin vi tri khi click
-//Xử lý hiển thị tiêu đề slot detail
-                if (viTriDangChon.isEmpty()) {
-                    //Nếu ô trống, chỉ hiện tên ô đỗ
-                    chiTietXe.setTieuDe(viTriDangChon.getId() + " - Ô TÔ");
-                } else {
-                    //Nếu ô đã có xe, tìm ID Vé tương ứng từ ParkingManager
-                    String idVe = "----";
-                    List<ParkingTicket> dsVe = quanLy.getDanhSachVe();
-                    //Duyệt để tìm vé khớp với ô đỗ hiện tại
-                    for (int j = 0; j < dsVe.size(); j++) {
-                        ParkingTicket ve = dsVe.get(j);
-                        if (ve.isActive() && ve.getMaViTri().equals(viTriDangChon.getId())) {
-                            idVe = String.format("%04d", j + 1); //Định dạng id vé để tìm
-                            break;
-                        }
-                    }
-                    //Hiển thị tiêu đề
-                    chiTietXe.setTieuDe(idVe + " - " + viTriDangChon.getId() + " - Ô TÔ");
-                }
+                ParkingTicket veDangGui = parkingSlot.isEmpty() ? null : quanLy.timVeDangGui(parkingSlot.getId());
+                MonthlyPass veDK = parkingSlot.isEmpty() ? null
+                        : quanLy.timVeDinhKyHieuLuc(parkingSlot.getVehicle().getBienSo(), parkingSlot.getVehicle().getLoaiXe());
+                String maVe = (veDangGui != null) ? veDangGui.getMaVeHienThi() : null;
+                chiTietXe.capNhat(viTriDangChon, veDK, maVe);//cap nhat thong tin vi tri khi click
+                //xử lý hiển thị tiêu đề slot detail
+                chiTietXe.setTieuDe(viTriDangChon.getId() + " - Ô TÔ");
             });
+            return slot;
+        };
 
+        // hàm vẽ lại 3 cột sơ đồ bãi ô tô theo số lượng ô hiện tại
+        Runnable veLaiSoDoOto = () -> {
+            int tongOto = dsSlotOto.size();
+            int soHang = Math.max(1, (int) Math.ceil(tongOto / 3.0));
 
-            int soO = Integer.parseInt(id.substring(1));//lấy phần sau chữ A để so sánh số
+            cot1.removeAll();
+            cot2.removeAll();
+            cot3.removeAll();
+            cot1.setLayout(new GridLayout(soHang, 1, 0, 0));
+            cot2.setLayout(new GridLayout(soHang, 1, 0, 0));
+            cot3.setLayout(new GridLayout(soHang, 1, 0, 0));
 
-            if (soO <= 4) {
-                cot1.add(slot);//A1–A4 → cot1
-            } else if (soO <= 8) {
-                cot2.add(slot);//A5–A8 → cot2
-            } else {
-                cot3.add(slot);//- A9–A12 → cot3
+            int demCot1 = 0, demCot2 = 0, demCot3 = 0;
+            for (int idx = 0; idx < tongOto; idx++) {
+                ParkingSlot ps = dsSlotOto.get(idx);
+                JButton slot = nutTheoViTri.get(ps);
+
+                int cot = idx / soHang;
+                int hangTrongCot = idx % soHang;
+                boolean laOCuoiCot = (hangTrongCot == soHang - 1) || (idx == tongOto - 1);
+
+                //xử lý vạch kẻ slot
+                int vienTrai = (cot == 0) ? 3 : 0;
+                int vienPhai = (cot == 2) ? 3 : 0;
+                int vienDuoi = laOCuoiCot ? 3 : 0;
+                slot.setBorder(BorderFactory.createMatteBorder(
+                        3, vienTrai, vienDuoi, vienPhai,
+                        new Color(233, 232, 223)
+                ));
+
+                if (cot == 0) { cot1.add(slot); demCot1++; }
+                else if (cot == 1) { cot2.add(slot); demCot2++; }
+                else { cot3.add(slot); demCot3++; }
             }
-//xử lý vạch kẻ slot
-            int cot = (soO - 1) / 4;
-            int vienTrai = (cot == 0) ? 3 : 0;
-            int vienPhai = (cot == 2) ? 3 : 0;
-            int vienDuoi = (soO % 4 == 0) ? 3 : 0;
-            slot.setBorder(BorderFactory.createMatteBorder(
-                    3, vienTrai, vienDuoi, vienPhai,
-                    new Color(233, 232, 223)
-            ));
 
+            // thêm ô tàng hình nếu tổng số ô không chia hết cho 3 để nút không bị kéo giãn
+            for (int k = demCot1; k < soHang; k++) { JPanel p = new JPanel(); p.setOpaque(false); cot1.add(p); }
+            for (int k = demCot2; k < soHang; k++) { JPanel p = new JPanel(); p.setOpaque(false); cot2.add(p); }
+            for (int k = demCot3; k < soHang; k++) { JPanel p = new JPanel(); p.setOpaque(false); cot3.add(p); }
+
+            map.revalidate();
+            map.repaint();
+        };
+
+        // lặp tạo các ô đỗ ô tô ban đầu
+        for (int i = 1; i <= sucChuaOtoMax; i++) {//mỗi lần lặp tạo 1 nút mới JButton
+            ParkingSlot parkingSlot = new ParkingSlot("A" + i);
+            if (i == 1) {
+                quanLy.checkIn(parkingSlot, new Car("36A-36367"));//du lieu demo thử, hệ thống quản lý sẽ thục hiện việc check-in xe
+            }
+            dsSlotOto.add(parkingSlot);
+            nutTheoViTri.put(parkingSlot, taoNutSlotOto.apply(parkingSlot));
         }
+        veLaiSoDoOto.run();
 
         JPanel header = new JPanel(new BorderLayout(16, 0));//tạo giao diện - tạo tiêu đề headẻr
         header.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
@@ -463,18 +490,41 @@ public class ParkingFrame {
                 xe = new Motorbike(bienSo);
             }
 
-            // Check-in-lấy vị trí người dùng đã chọn và gửi xe vào đó
+            //check-in-lấy vị trí người dùng đã chọn và gửi xe vào đó
             ParkingSlot viTri = viTriDangChon;
-            quanLy.checkIn(viTri, xe);
+            ParkingTicket veMoi;
+            try {
+                veMoi = quanLy.checkIn(viTri, xe);
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                JOptionPane.showMessageDialog(
+                        frame,
+                        ex.getMessage(),
+                        "Không thể nhận xe",
+                        JOptionPane.WARNING_MESSAGE
+                );
+                return;
+            }
+
+            MonthlyPass veDKBatKy = quanLy.timVeDinhKyHieuLuc(bienSo);
+            //cảnh báo nếu biển số có vé định kỳ nhưng nhập nhầm tab loại xe
+            if (veDKBatKy != null && !veDKBatKy.getLoaiXe().equalsIgnoreCase(loaiXe)) {
+                JOptionPane.showMessageDialog(frame,
+                        "Lưu ý: Biển số " + bienSo + " có vé định kỳ cho " + veDKBatKy.getLoaiXe()
+                                + " (" + veDKBatKy.getMaVe() + "), nên lượt gửi " + loaiXe + " này vẫn tính phí thường.");
+            }
+
 
             // Cập nhật giao diện(module hóa)
-            // --- SỬA CHỖ NÀY ---
             if (nutDangChon != null) {
-                capNhatHienThiO(nutDangChon, viTriDangChon); // Chỉ cập nhật nút nếu đang ở Tab Ô tô
+                capNhatHienThiO(nutDangChon, viTriDangChon, quanLy); // Chỉ cập nhật nút nếu đang ở Tab Ô tô
             }
             capNhatBangXeMay.run(); // Cập nhật lại danh sách bên Tab Xe máy
 
-            chiTietXe.capNhat(viTriDangChon);
+            MonthlyPass veDK = quanLy.timVeDinhKyHieuLuc(xe.getBienSo(), xe.getLoaiXe());
+            chiTietXe.capNhat(viTriDangChon, veDK, veMoi.getMaVeHienThi());
+            chiTietXe.setTieuDe(viTriDangChon.getId().startsWith("A")
+                    ? viTriDangChon.getId() + " - Ô TÔ"
+                    : "XE MÁY");
             capNhatThongKe(quanLy, soDangCoOto, soDangCoXeMay, soConTrongOto, soConTrongXeMay, soDoanhThu);            lichSuPanel.capNhatLichSu(quanLy.getDanhSachVe());
 
             nutNhanXe.setEnabled(false);
@@ -513,21 +563,29 @@ public class ParkingFrame {
                     DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
 
         // Tinh phi theo thoi diem hien tai
-            long phiGui = xe.tinhPhi(gioVao, gioRaDuKien);
+            ParkingTicket veDangGui = quanLy.timVeDangGui(viTriDangChon.getId());
+            //check nếu đã có vé tháng/tuần thì 0d
+            MonthlyPass veDK = quanLy.timVeDinhKyHieuLuc(xe.getBienSo(), xe.getLoaiXe());
+            boolean laVeDinhKy = (veDangGui != null && veDangGui.isVeDinhKy()) || veDK != null;
+
+            long phiGui = laVeDinhKy ? 0 : xe.tinhPhi(gioVao, gioRaDuKien);
             String dongViTri = viTriDangChon.getId().startsWith("A")
                     ? "\nVị trí: " + viTriDangChon.getId()
+                    : "";
+            String dongVeDK = laVeDinhKy
+                    ? "\nVé định kỳ: " + (veDK != null ? veDK.getMaVe() + " (" + veDK.getLoaiVe() + ")" : veDangGui.getMaVeDinhKy())
                     : "";
             String thongBao =
                     "Biển số: " + xe.getBienSo()
                             + "\nLoại xe: " + xe.getLoaiXe()
                             + dongViTri
+                            + dongVeDK
                             + "\n"
                             + "\nGiờ vào: " + gioVao.format(dinhDang)
                             + "\nGiờ ra dự kiến: " + gioRaDuKien.format(dinhDang)
                             + "\nĐã gửi: " + thoiGianGui
                             + "\n"
-                            + "\nPhí gửi: " + String.format("%,d", phiGui)
-                            .replace(",", ".") + "đ"
+                            + "\nPhí gửi: " + (laVeDinhKy ? "0đ (Miễn phí vé định kỳ)" : dinhDangTien(phiGui))
                             + "\n\nXác nhận trả xe?";
 
 
@@ -543,7 +601,7 @@ public class ParkingFrame {
             ParkingTicket ve = quanLy.checkOut(viTriDangChon);
 
             if (nutDangChon != null) {
-                capNhatHienThiO(nutDangChon, viTriDangChon); // Chỉ cập nhật nút nếu đang ở Tab Ô tô
+                capNhatHienThiO(nutDangChon, viTriDangChon, quanLy); // Chỉ cập nhật nút nếu đang ở Tab Ô tô
             }
             capNhatBangXeMay.run(); // Cập nhật lại danh sách bên Tab Xe máy
 
@@ -620,10 +678,12 @@ public class ParkingFrame {
 
                 // 7. Cap nhat giao dien
                 if (nutDangChon != null) {
-                    capNhatHienThiO(nutDangChon, viTriDangChon); // Chỉ cập nhật nút nếu đang ở Tab Ô tô
+                    capNhatHienThiO(nutDangChon, viTriDangChon, quanLy);// Chỉ cập nhật nút nếu đang ở Tab Ô tô
                 }
                 capNhatBangXeMay.run(); // Cập nhật lại danh sách bên Tab Xe máy
-                chiTietXe.capNhat(viTriDangChon);
+                ParkingTicket veDangGui = quanLy.timVeDangGui(viTriDangChon.getId());
+                MonthlyPass veDKMoi = quanLy.timVeDinhKyHieuLuc(xeMoi.getBienSo(), xeMoi.getLoaiXe());
+                chiTietXe.capNhat(viTriDangChon, veDKMoi, veDangGui != null ? veDangGui.getMaVeHienThi() : null);
                 lichSuPanel.capNhatLichSu(quanLy.getDanhSachVe());
 
                 JOptionPane.showMessageDialog(
@@ -671,7 +731,11 @@ public class ParkingFrame {
         ));
         dauMap.add(cumTieuDeMap, BorderLayout.WEST);
         khungMap.add(dauMap, BorderLayout.NORTH);
-        khungMap.add(map, BorderLayout.CENTER);
+        JScrollPane scrollMap = new JScrollPane(map);
+        scrollMap.setBorder(null);
+        scrollMap.getViewport().setBackground(new Color(43, 49, 54));
+        scrollMap.getVerticalScrollBar().setUnitIncrement(18);
+        khungMap.add(scrollMap, BorderLayout.CENTER);
 
         JPanel chuThichMap = new JPanel(//chú thích
                 new FlowLayout(FlowLayout.LEFT, 20, 10)
@@ -856,6 +920,7 @@ public class ParkingFrame {
             // Đẩy sang bảng Detail bên phải
             viTriDangChon = slotTrong;
             chiTietXe.capNhat(viTriDangChon);
+            chiTietXe.setTieuDe("XE MÁY");
 
             chonLoaiXe.setSelectedItem("Xe máy");
             chonLoaiXe.setEnabled(false); // Khóa cứng là Xe máy
@@ -879,10 +944,11 @@ public class ParkingFrame {
                 for (ParkingSlot s : baiXeMay) {
                     if (!s.isEmpty() && s.getVehicle().getBienSo().equalsIgnoreCase(bienSoChon)) {
                         viTriDangChon = s;
-                        chiTietXe.capNhat(viTriDangChon); // Hàm này vẽ lại toàn bộ bảng
+                        MonthlyPass veDK = quanLy.timVeDinhKyHieuLuc(s.getVehicle().getBienSo(), s.getVehicle().getLoaiXe());
+                        chiTietXe.capNhat(viTriDangChon, veDK, idVeChon); // Hàm này vẽ lại toàn bộ bảng
 
                         // Ghi đè tiêu đề bằng ID VÉ theo yêu cầu
-                        chiTietXe.setTieuDe(idVeChon + " - XE MÁY");
+                        chiTietXe.setTieuDe("XE MÁY");
 
                         formNhanXe.setVisible(false);
                         nutNhanXe.setEnabled(false);
@@ -1028,16 +1094,118 @@ public class ParkingFrame {
         //thêm các Tab kèm theo Icon vừa tạo
         menuChinh.addTab("BÃI ĐỖ", new MenuIcon(0), cuonTrang);
 
-        MonthlyPassPanel veThangPanel = new MonthlyPassPanel();
-        menuChinh.addTab("VÉ THÁNG", new MenuIcon(1), veThangPanel);
+        Runnable dongBoToanHeThong = () -> {
+            for (Map.Entry<ParkingSlot, JButton> item : nutTheoViTri.entrySet()) {
+                capNhatHienThiO(item.getValue(), item.getKey(), quanLy);
+            }
+            capNhatBangXeMay.run();
+            capNhatThongKe(quanLy, soDangCoOto, soDangCoXeMay, soConTrongOto, soConTrongXeMay, soDoanhThu);
+            lichSuPanel.capNhatLichSu(quanLy.getDanhSachVe());
+            if (viTriDangChon != null && !viTriDangChon.isEmpty()) {
+                ParkingTicket veDangGui = quanLy.timVeDangGui(viTriDangChon.getId());
+                Vehicle xeChon = viTriDangChon.getVehicle();
+                MonthlyPass veDK = quanLy.timVeDinhKyHieuLuc(xeChon.getBienSo(), xeChon.getLoaiXe());
+                chiTietXe.capNhat(viTriDangChon, veDK, veDangGui != null ? veDangGui.getMaVeHienThi() : null);
+            }
+        };
 
-        JPanel tabThongKe = new JPanel(new BorderLayout());
-        tabThongKe.setBackground(new Color(17, 20, 22));
-        menuChinh.addTab("THỐNG KÊ", new MenuIcon(2), tabThongKe);
+        MonthlyPassPanel veThangPanel = new MonthlyPassPanel(quanLy, dongBoToanHeThong);
+        menuChinh.addTab("VÉ ĐỊNH KỲ", new MenuIcon(1), veThangPanel);
 
-        JPanel tabCaiDat = new JPanel(new BorderLayout());
-        tabCaiDat.setBackground(new Color(17, 20, 22));
-        menuChinh.addTab("CÀI ĐẶT", new MenuIcon(3), tabCaiDat);
+        //TAB thóng kê
+        StatsPanel thongKePanel = new StatsPanel(quanLy);
+        menuChinh.addTab("THỐNG KÊ", new MenuIcon(2), thongKePanel);
+
+            //Mỗi khi chuyển sang tab thống kê (index 2) -> tự làm mới dữ liệu và chạy effect
+        menuChinh.addChangeListener(e -> {
+            if (menuChinh.getSelectedIndex() == 2) {
+                thongKePanel.lamMoiVaChayHieuUng();
+            }
+        });
+
+        // TAB cài đặt
+        SettingsPanel caiDatPanel = new SettingsPanel(sucChuaOtoMax, sucChuaXeMayMax, (otoMoi, xmMoi, apDungGia) -> {
+            // 1. Kiểm tra không cho giảm sức chứa đè lên ô ô tô đang có xe
+            if (otoMoi < dsSlotOto.size()) {
+                for (int i = otoMoi; i < dsSlotOto.size(); i++) {
+                    if (!dsSlotOto.get(i).isEmpty()) {
+                        throw new IllegalArgumentException(
+                                "Ô " + dsSlotOto.get(i).getId() + " đang có xe đỗ, không thể giảm sức chứa Ô tô xuống " + otoMoi + "!"
+                        );
+                    }
+                }
+            }
+            // 2. Kiểm tra không cho giảm sức chứa đè lên xe máy đang gửi
+            if (xmMoi < baiXeMay.size()) {
+                for (int i = xmMoi; i < baiXeMay.size(); i++) {
+                    if (!baiXeMay.get(i).isEmpty()) {
+                        throw new IllegalArgumentException(
+                                "Đang có xe máy gửi tại vị trí " + baiXeMay.get(i).getId()
+                                        + ", không thể giảm sức chứa Xe máy xuống " + xmMoi + "!"
+                        );
+                    }
+                }
+            }
+
+            // 3. Qua bước kiểm tra -> áp dụng biểu phí mới
+            apDungGia.run();
+
+            // 4. Co giãn khu Ô tô nếu sức chứa thay đổi
+            if (otoMoi != dsSlotOto.size()) {
+                // bỏ chọn ô cũ để tránh lệch viền sau khi vẽ lại sơ đồ
+                if (nutDangChon != null) {
+                    nutDangChon.setBorder(vienGoc);
+                    nutDangChon = null;
+                }
+                if (viTriDangChon != null && viTriDangChon.getId().startsWith("A")) {
+                    viTriDangChon = null;
+                    chiTietXe.capNhat(null);
+                    formNhanXe.setVisible(false);
+                    nutNhanXe.setEnabled(false);
+                    nutTraXe.setEnabled(false);
+                    nutSuaXe.setEnabled(false);
+                }
+
+                if (otoMoi > dsSlotOto.size()) {
+                    for (int i = dsSlotOto.size() + 1; i <= otoMoi; i++) {
+                        ParkingSlot psMoi = new ParkingSlot("A" + i);
+                        dsSlotOto.add(psMoi);
+                        nutTheoViTri.put(psMoi, taoNutSlotOto.apply(psMoi));
+                    }
+                } else {
+                    for (int i = dsSlotOto.size() - 1; i >= otoMoi; i--) {
+                        ParkingSlot psXoa = dsSlotOto.remove(i);
+                        nutTheoViTri.remove(psXoa);
+                    }
+                }
+                sucChuaOtoMax = otoMoi;
+                veLaiSoDoOto.run();
+                tuKhoaCu[0] = "";
+                danhSachKetQua.clear();
+            }
+
+            // 5. Co giãn khu xe máy nếu sức chứa thay đổi
+            if (xmMoi != baiXeMay.size()) {
+                if (xmMoi > baiXeMay.size()) {
+                    for (int i = baiXeMay.size() + 1; i <= xmMoi; i++) {
+                        baiXeMay.add(new ParkingSlot("M" + i));
+                    }
+                } else {
+                    for (int i = baiXeMay.size() - 1; i >= xmMoi; i--) {
+                        baiXeMay.remove(i);
+                    }
+                }
+                sucChuaXeMayMax = xmMoi;
+            }
+
+            // 6. Đồng bộ lại toàn bộ dashboard, map đỗ, vé định kỳ và thống kê
+            sucChuaOto.setText(String.valueOf(sucChuaOtoMax));
+            sucChuaXeMay.setText(String.valueOf(sucChuaXeMayMax));
+            veThangPanel.capNhatGiaHienThi();
+            thongKePanel.setSucChua(sucChuaOtoMax, sucChuaXeMayMax);
+            dongBoToanHeThong.run();
+        });
+        menuChinh.addTab("CÀI ĐẶT", new MenuIcon(3), caiDatPanel);
 
         // Nút Thu gọn / Mở rộng
         JButton nutThuGon = new JButton("THU GỌN");
@@ -1169,8 +1337,8 @@ public class ParkingFrame {
         soDangCoOto.setText(String.valueOf(oto));
         soDangCoXeMay.setText(String.valueOf(xm));
 
-        soConTrongOto.setText(String.valueOf(12 - oto));
-        soConTrongXeMay.setText(String.valueOf(50 - xm));
+        soConTrongOto.setText(String.valueOf(sucChuaOtoMax - oto));
+        soConTrongXeMay.setText(String.valueOf(sucChuaXeMayMax - xm));
 
         soDoanhThu.setText(dinhDangTien(quanLy.getDoanhThuHomNay()));
     }
@@ -1190,37 +1358,22 @@ public class ParkingFrame {
     }
 
     //hàm cập nhật slot chung(thay vì phải chia ra 3 tính huống tạo, nhận, trả)
-    private static void capNhatHienThiO(JButton nut, ParkingSlot viTri) {
-        String id = viTri.getId();
-
+    private static void capNhatHienThiO(JButton nut, ParkingSlot viTri, ParkingManager quanLy) {
         if (viTri.isEmpty()) {
             nut.setIcon(null);
-            nut.setText("<html><center><font color='#E7EAEB'>"
-                    + "TRỐNG"
-                    + "</font></center></html>");
-
+            nut.setText("<html><center><font color='#E7EAEB'>TRỐNG</font></center></html>");
             nut.setBackground(new Color(43, 49, 54));
+            if (nut instanceof ParkingSlotButton) {
+                ((ParkingSlotButton) nut).capNhat(viTri, null);
+            }
         } else {
             Vehicle xe = viTri.getVehicle();
-            nut.setIcon(new VehicleIcon(xe instanceof Car));//kiểm tra đối tượng xe có phải ô tô không, nếu ko thì vẽ xe máy
-
-            String gioVao = viTri.getThoiGianVao()
-                    .format(DateTimeFormatter.ofPattern("HH:mm:ss"));
-
-            String bienSo = xe.getBienSo()//giúp ký tự đặc biệt trong biển số không bị Java Swing hiểu nhầm là mã html
-                    .replace("&", "&amp;")
-                    .replace("<", "&lt;")
-                    .replace(">", "&gt;");
-
-            nut.setText("<html><center><font color='#E7EAEB'>"
-                    + xe.getLoaiXe() + " - " + bienSo
-                    + "<br><font size='2'>VÀO " + gioVao + "</font>"
-                    + "</font></center></html>");
-
+            MonthlyPass veDK = quanLy.timVeDinhKyHieuLuc(xe.getBienSo(), xe.getLoaiXe());
+            nut.setIcon(new VehicleIcon(xe instanceof Car));
             nut.setBackground(new Color(53, 60, 66));
-        }
-        if (nut instanceof ParkingSlotButton) {
-            ((ParkingSlotButton) nut).capNhat(viTri);
+            if (nut instanceof ParkingSlotButton) {
+                ((ParkingSlotButton) nut).capNhat(viTri, veDK != null ? veDK.getLoaiVe() : null);
+            }
         }
     }
 

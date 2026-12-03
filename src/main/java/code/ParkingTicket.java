@@ -8,14 +8,64 @@ public class ParkingTicket {
     private LocalDateTime gioVao;
     private LocalDateTime gioRa;
     private long phiGui;
+    private String maVeDinhKy;
+    private String loaiVeDinhKy;
+    private String maVeLuot;
 
     public ParkingTicket(Vehicle vehicle, String maViTri, LocalDateTime gioVao){//constructỏ
+        this(vehicle, maViTri, gioVao, null, null);
+    }
+
+    //constructor nạp chồng nhận thêm vé định kỳ
+    public ParkingTicket(Vehicle vehicle, String maViTri, LocalDateTime gioVao, MonthlyPass veDinhKy){
+        this(vehicle, maViTri, gioVao, veDinhKy, null);
+    }
+
+    //constructor đầy đủ nhận cả vé định kỳ hoặc mã vé lượt
+    public ParkingTicket(Vehicle vehicle, String maViTri, LocalDateTime gioVao, MonthlyPass veDinhKy, String maVeLuot){
         this.vehicle=vehicle;
         this.maViTri=maViTri;
         this.gioVao=gioVao;
         this.gioRa=null;
         this.phiGui=0;
+        this.maVeLuot = maVeLuot;
+        ganVeDinhKy(veDinhKy);
     }
+
+    //gắn hoặc gỡ trạng thái vé định kỳ cho lượt gửi này
+    public void ganVeDinhKy(MonthlyPass veDinhKy) {
+        if (veDinhKy != null && veDinhKy.isConHieuLuc()) {
+            this.maVeDinhKy = veDinhKy.getMaVe();
+            this.loaiVeDinhKy = veDinhKy.getLoaiVe();
+        } else {
+            this.maVeDinhKy = null;
+            this.loaiVeDinhKy = null;
+        }
+    }
+    public void setMaVeLuot(String maVeLuot) {
+        this.maVeLuot = maVeLuot;
+    }
+
+    //trả về id hiển thị đồng bộ cho cả historypanel, bảng xe máy và SlotDetailPanel
+    public String getMaVeHienThi() {
+        if (isVeDinhKy()) {
+            return maVeDinhKy;
+        }
+        return (maVeLuot != null) ? maVeLuot : "----";
+    }
+
+    public boolean isVeDinhKy() {
+        return maVeDinhKy != null;
+    }
+
+    public String getMaVeDinhKy() {
+        return maVeDinhKy;
+    }
+
+    public String getLoaiVeDinhKy() {
+        return loaiVeDinhKy;
+    }
+
     public boolean isActive(){//nếu hợp lệ
         return gioRa==null;
     }
@@ -26,7 +76,8 @@ public class ParkingTicket {
         if(gioRa==null||gioRa.isBefore(gioVao)){
             throw new IllegalArgumentException("Giờ ra không hợp lệ");
         }
-        this.phiGui=vehicle.tinhPhi(gioVao,gioRa);
+        //miễn phí lượt nếu xe có vé định kỳ còn hạn
+        this.phiGui = isVeDinhKy() ? 0 : vehicle.tinhPhi(gioVao,gioRa);
         this.gioRa=gioRa;
     }
     public void capNhatXe(Vehicle xeMoi) {//edit xe đang gửi

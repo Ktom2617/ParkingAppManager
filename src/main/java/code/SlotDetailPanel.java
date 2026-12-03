@@ -134,13 +134,22 @@ public class SlotDetailPanel extends JPanel {//Định nghĩa từ Jpanel
         });
         timerGui.start();
     }
-    // Thêm hàm setTieuDe để dùng bên ParkingFrame
+    //hàm setTieuDe để dùng bên ParkingFrame
     public void setTieuDe(String tieuDe) {
         maViTri.setText(tieuDe);
     }
 
-    // Cập nhật toàn bộ phiếu theo vị trí được chọn
+    //cập nhật toàn bộ phiếu theo vị trí được chọn
     public void capNhat(ParkingSlot viTri) {
+        capNhat(viTri, null, null);
+    }
+
+    public void capNhat(ParkingSlot viTri, MonthlyPass veDinhKy) {
+        capNhat(viTri, veDinhKy, null);
+    }
+
+    //nạp chồng nhận thêm vé định kỳ hoặc mã vé lượt để hiển thị đồng bộ
+    public void capNhat(ParkingSlot viTri, MonthlyPass veDinhKy, String maVeLuot) {
         viTriHienTai = viTri;
 
         //case 1: Không có ô nào được chọn (Chuyển Tab)
@@ -148,6 +157,7 @@ public class SlotDetailPanel extends JPanel {//Định nghĩa từ Jpanel
             maViTri.setText("--");
             trangThai.setText("CHƯA CHỌN");
             trangThai.setForeground(new Color(177, 161, 161));
+            thongTinViTri.setForeground(Color.WHITE);
             thongTinViTri.setText("Chọn một ô để xem chi tiết");
 
             bienSoHienThi.setVisible(false);
@@ -167,6 +177,7 @@ public class SlotDetailPanel extends JPanel {//Định nghĩa từ Jpanel
         if (viTri.isEmpty()) {
             trangThai.setText("TRỐNG");
             trangThai.setForeground(new Color(31, 230, 71));
+            thongTinViTri.setForeground(Color.WHITE);
             thongTinViTri.setText("Sẵn sàng nhận xe.");
 
             bienSoHienThi.setVisible(false);
@@ -179,10 +190,6 @@ public class SlotDetailPanel extends JPanel {//Định nghĩa từ Jpanel
         else {
             Vehicle xe = viTri.getVehicle();
 
-            trangThai.setText("ĐANG CÓ XE");
-            trangThai.setForeground(new Color(242, 183, 5));
-            thongTinViTri.setText("");
-
             bienSoHienThi.setText(xe.getBienSo());
             bienSoHienThi.setVisible(true);
             loaiXeHienThi.setText(xe.getLoaiXe());
@@ -191,8 +198,27 @@ public class SlotDetailPanel extends JPanel {//Định nghĩa từ Jpanel
             gioVaoHienThi.setText(gioVao);
             capNhatThoiGianGui();
 
-            String tien = String.format(Locale.US, "%,d", viTri.getPhiGui()).replace(",", ".");
-            phiHienThi.setText(tien + "đ");
+            if (veDinhKy != null) {
+                //xe có vé định kỳ còn hạn -> hiện nhãn xanh lá + tên chủ xe + phí 0đ
+                trangThai.setText(veDinhKy.getLoaiVe().toUpperCase(Locale.ROOT));
+                trangThai.setForeground(new Color(31, 230, 71));
+                thongTinViTri.setForeground(new Color(31, 230, 71));
+                thongTinViTri.setText(veDinhKy.getMaVe() + " - " + veDinhKy.getChuXe());
+
+                phiHienThi.setForeground(new Color(31, 230, 71));
+                phiHienThi.setText("0đ (Vé định kỳ)");
+            } else {
+                //xe vé lượt -> hiện dòng mã vé màu vàng
+                trangThai.setText("VÉ LƯỢT");
+                trangThai.setForeground(new Color(242, 183, 5));
+                thongTinViTri.setForeground(new Color(242, 183, 5));
+                String maHienThi = (maVeLuot != null && !maVeLuot.isEmpty()) ? maVeLuot : "----";
+                thongTinViTri.setText(maHienThi + " - Vé lượt");
+
+                String tien = String.format(Locale.US, "%,d", viTri.getPhiGui()).replace(",", ".");
+                phiHienThi.setForeground(new Color(242, 183, 5));
+                phiHienThi.setText(tien + "đ");
+            }
             phiHienThi.setVisible(true);
         }
     }

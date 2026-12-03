@@ -26,19 +26,18 @@ public class MonthlyPassPanel extends JPanel {
     private static final Color MAU_XANH_LA = new Color(31, 230, 71);
     private static final Color MAU_NUT_XANH = new Color(31, 127, 70);
     private static final Color MAU_DO = new Color(220, 53, 69);
-
     private static final DateTimeFormatter DF_NGAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    private final List<MonthlyPass> danhSachVe = new ArrayList<>();
     private final Map<MonthlyPass, JPanel> theTheoVe = new LinkedHashMap<>();
-    private int boDemMaVe = 0;
+    private final ParkingManager quanLy;
+    private final Runnable onDuLieuThayDoi;
     private MonthlyPass veDangChon = null;
 
-    // Khung trái dùng CardLayout để lật giữa Đăng ký và Chi tiết
+    //khung trái dùng cardLayout để lật giữa đk và chi tiết
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel vungTrai = new JPanel(cardLayout);
 
-    // Thành phần Form Đăng ký
+    //thành phần form đăng ký
     private JLabel lblMaVeDuKien;
     private JTextField txtBienSoDK;
     private JComboBox<String> cboLoaiXeDK;
@@ -47,7 +46,7 @@ public class MonthlyPassPanel extends JPanel {
     private JComboBox<String> cboLoaiVeDK;
     private JLabel lblPhiDK;
 
-    // Thành phần Màn Chi tiết / Chỉnh sửa
+    //thành phần chi tiết/chỉnh sửa
     private JLabel lblTieuDeCT;
     private JLabel lblTrangThaiCT;
     private JTextField txtMaVeCT;
@@ -60,7 +59,7 @@ public class MonthlyPassPanel extends JPanel {
     private JTextField txtSdtCT;
     private JButton btnGiaHan;
 
-    // Thành phần Khung phải (Danh sách + Search)
+    //thành phần khung phải (danh sách + search)
     private JPanel khungDanhSach;
     private JLabel lblDemTongVe;
     private JTextField txtTimKiem;
@@ -69,15 +68,15 @@ public class MonthlyPassPanel extends JPanel {
     private final List<MonthlyPass> ketQuaTim = new ArrayList<>();
     private int viTriTim = 0;
 
-    public MonthlyPassPanel() {
+    public MonthlyPassPanel(ParkingManager quanLy, Runnable onDuLieuThayDoi) {
         super(new BorderLayout());
+        this.quanLy = quanLy;
+        this.onDuLieuThayDoi = onDuLieuThayDoi;
+
         setBackground(NEN_CHINH);
         setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
 
-        // Dữ liệu demo đủ 3 trạng thái để test ngay (Xanh lá / Vàng / Đỏ)
-        taoDuLieuMau();
-
-        // Dựng 2 màn hình cho khung trái
+        //2 màn hình cho khung trái
         vungTrai.setOpaque(false);
         vungTrai.add(taoManHinhDangKy(), "DANG_KY");
         vungTrai.add(taoManHinhChiTiet(), "CHI_TIET");
@@ -95,32 +94,13 @@ public class MonthlyPassPanel extends JPanel {
         SwingUtilities.invokeLater(() -> split.setDividerLocation(0.65));
     }
 
-    private void taoDuLieuMau() {
-        LocalDate homNay = LocalDate.now();
-        danhSachVe.add(new MonthlyPass(sinhMaVeMoi(), "30A-88868", "Ô tô", "Nguyễn Tiến Đạt",
-                "0912345678", "Vé tháng", homNay.minusDays(5), homNay.plusDays(25)));
-        danhSachVe.add(new MonthlyPass(sinhMaVeMoi(), "29B1-54321", "Xe máy", "Hoàng Minh Hải",
-                "0987654321", "Vé tuần", homNay.minusDays(5), homNay.plusDays(2)));
-        danhSachVe.add(new MonthlyPass(sinhMaVeMoi(), "18A-36367", "Ô tô", "Vũ Việt Anh",
-                "0909112233", "Vé tháng", homNay.minusDays(40), homNay.minusDays(10)));
-    }
-
-    private String sinhMaVeMoi() {
-        boDemMaVe++;
-        return String.format("VT-%04d", boDemMaVe);
-    }
-
-    private String xemTruocMaVeTiepTheo() {
-        return String.format("VT-%04d", boDemMaVe + 1);
-    }
-
-    // ==================== MÀN 1: FORM ĐĂNG KÝ ====================
+    //TRÁI: form đăng ký
     private JPanel taoManHinhDangKy() {
         JPanel container = new JPanel(new BorderLayout(0, 18));
         container.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
         container.putClientProperty("FlatLaf.style", "arc: 18; background: #1A1E21");
 
-        // Header
+        //header
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.setBorder(BorderFactory.createCompoundBorder(
@@ -139,7 +119,7 @@ public class MonthlyPassPanel extends JPanel {
         cumTieuDe.add(tieuDe);
         cumTieuDe.add(moTa);
 
-        lblMaVeDuKien = new JLabel("MÃ VÉ: " + xemTruocMaVeTiepTheo());
+        lblMaVeDuKien = new JLabel("MÃ VÉ: " + quanLy.xemTruocMaVeDinhKyTiepTheo());
         lblMaVeDuKien.setFont(AppFonts.bodyBold(14f));
         lblMaVeDuKien.setForeground(MAU_VANG);
         lblMaVeDuKien.setVerticalAlignment(SwingConstants.TOP);
@@ -147,7 +127,7 @@ public class MonthlyPassPanel extends JPanel {
         header.add(cumTieuDe, BorderLayout.WEST);
         header.add(lblMaVeDuKien, BorderLayout.EAST);
 
-        // Form nhập liệu (2 cột cho thoáng và dễ nhìn)
+        //form nhập liệu
         JPanel formGrid = new JPanel(new GridLayout(3, 2, 20, 18));
         formGrid.setOpaque(false);
 
@@ -157,7 +137,7 @@ public class MonthlyPassPanel extends JPanel {
         txtSdtDK = taoTextField("VD: 0912345678", true);
         cboLoaiVeDK = taoComboBox(new String[]{"Vé tháng", "Vé tuần"});
 
-        // Khung hiển thị biểu phí tự nhảy
+        //hiện thị biểu phí
         lblPhiDK = new JLabel();
         lblPhiDK.setFont(AppFonts.display(30f));
         lblPhiDK.setForeground(MAU_VANG);
@@ -191,7 +171,7 @@ public class MonthlyPassPanel extends JPanel {
         bocForm.setOpaque(false);
         bocForm.add(formGrid, BorderLayout.NORTH);
 
-        // Nút ĐĂNG KÝ nằm ở góc dưới giữa panel to
+        //nút đky
         JButton btnDangKy = new JButton("ĐĂNG KÝ");
         btnDangKy.setPreferredSize(new Dimension(200, 46));
         btnDangKy.setBackground(MAU_NUT_XANH);
@@ -212,13 +192,13 @@ public class MonthlyPassPanel extends JPanel {
         return container;
     }
 
-    // ==================== MÀN 2: CHI TIẾT & CHỈNH SỬA (CÓ NÚT X) ====================
+    //TRÁI2: chi tiết và chỉnh sửa
     private JPanel taoManHinhChiTiet() {
         JPanel container = new JPanel(new BorderLayout(0, 18));
         container.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
         container.putClientProperty("FlatLaf.style", "arc: 18; background: #1A1E21");
 
-        // Header: bên trái là tiêu đề + trạng thái, rìa phải trên là nút X
+        //header: bên trái là tiêu đề + trạng thái, rìa phải trên là nút X
         JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
         header.setBorder(BorderFactory.createCompoundBorder(
@@ -254,11 +234,11 @@ public class MonthlyPassPanel extends JPanel {
         header.add(cumTrai, BorderLayout.CENTER);
         header.add(bocNutX, BorderLayout.EAST);
 
-        // Các trường thông tin (2 cột x 4 hàng)
+        //các trường thông tin (2 cột x 4 hàng)
         JPanel formGrid = new JPanel(new GridLayout(4, 2, 20, 16));
         formGrid.setOpaque(false);
 
-        // Các trường final (khóa không cho sửa)
+        //các trường final (ko sửa)
         txtMaVeCT = taoTextField("", false);
         txtBienSoCT = taoTextField("", false);
         txtBienSoCT.setFont(AppFonts.BienSo(20f));
@@ -267,7 +247,7 @@ public class MonthlyPassPanel extends JPanel {
         txtNgayDKCT = taoTextField("", false);
         txtNgayHHCT = taoTextField("", false);
 
-        // Các trường cho phép chỉnh sửa
+        //các trường cho phép chỉnh sửa
         txtChuXeCT = taoTextField("Nhập tên chủ xe...", true);
         txtSdtCT = taoTextField("Nhập số điện thoại...", true);
 
@@ -284,9 +264,9 @@ public class MonthlyPassPanel extends JPanel {
         bocForm.setOpaque(false);
         bocForm.add(formGrid, BorderLayout.NORTH);
 
-        // 2 nút LƯU THAY ĐỔI và GIA HẠN ở góc dưới giữa panel to
+        //2 nút lưu và gia hạn ở góc dưới giữa panel to (+ thêm nút xuất vé PDF)
         JButton btnLuu = new JButton("LƯU THAY ĐỔI");
-        btnLuu.setPreferredSize(new Dimension(170, 46));
+        btnLuu.setPreferredSize(new Dimension(150, 46));
         btnLuu.setBackground(MAU_NUT_XANH);
         btnLuu.setForeground(Color.WHITE);
         btnLuu.setFont(AppFonts.bodyBold(14f));
@@ -295,7 +275,7 @@ public class MonthlyPassPanel extends JPanel {
         btnLuu.addActionListener(e -> xuLyLuuChinhSua());
 
         btnGiaHan = new JButton("GIA HẠN");
-        btnGiaHan.setPreferredSize(new Dimension(170, 46));
+        btnGiaHan.setPreferredSize(new Dimension(168, 46));
         btnGiaHan.setBackground(MAU_VANG);
         btnGiaHan.setForeground(new Color(28, 22, 0));
         btnGiaHan.setFont(AppFonts.bodyBold(14f));
@@ -303,11 +283,25 @@ public class MonthlyPassPanel extends JPanel {
         btnGiaHan.putClientProperty("JButton.buttonType", "roundRect");
         btnGiaHan.addActionListener(e -> xuLyGiaHan());
 
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 8));
+        JButton btnXuatPdf = new JButton("XUẤT VÉ PDF");
+        btnXuatPdf.setPreferredSize(new Dimension(145, 46));
+        btnXuatPdf.setBackground(new Color(59, 130, 246));
+        btnXuatPdf.setForeground(Color.WHITE);
+        btnXuatPdf.setFont(AppFonts.bodyBold(14f));
+        btnXuatPdf.setFocusPainted(false);
+        btnXuatPdf.putClientProperty("JButton.buttonType", "roundRect");
+        btnXuatPdf.addActionListener(e -> {
+            if (veDangChon != null) {
+                MonthlyPassTicketExporter.hienThiXemTruoc(this, veDangChon);
+            }
+        });
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 8));
         footer.setOpaque(false);
         footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, VIEN_KE));
         footer.add(btnLuu);
         footer.add(btnGiaHan);
+        footer.add(btnXuatPdf);
 
         container.add(header, BorderLayout.NORTH);
         container.add(bocForm, BorderLayout.CENTER);
@@ -315,13 +309,13 @@ public class MonthlyPassPanel extends JPanel {
         return container;
     }
 
-    // ==================== KHUNG PHẢI: DANH SÁCH + SEARCH ====================
+    //PHẢI: danh sách + search
     private JPanel taoKhungDanhSachPhai() {
         JPanel panelPhai = new JPanel(new BorderLayout(0, 12));
         panelPhai.setBorder(BorderFactory.createEmptyBorder(20, 16, 16, 16));
         panelPhai.putClientProperty("FlatLaf.style", "arc: 18; background: #1A1E21");
 
-        // Header danh sách
+        // hader danh sách
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.setBorder(BorderFactory.createCompoundBorder(
@@ -339,7 +333,7 @@ public class MonthlyPassPanel extends JPanel {
         header.add(tieuDe, BorderLayout.WEST);
         header.add(lblDemTongVe, BorderLayout.EAST);
 
-        // Vùng cuộn chứa 2 cụm: Đang hoạt động -> Đã hết hạn
+        //vùng cuộn chứa 2 cụm: Đang hoạt động -> Đã hết hạn
         khungDanhSach = new JPanel();
         khungDanhSach.setLayout(new BoxLayout(khungDanhSach, BoxLayout.Y_AXIS));
         khungDanhSach.setOpaque(false);
@@ -354,7 +348,7 @@ public class MonthlyPassPanel extends JPanel {
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(18);
 
-        // Ô Search đặt cố định ở dưới đáy (Enter xoay vòng)
+        //ô Search đặt cố định ở dưới đáy
         txtTimKiem = new JTextField();
         txtTimKiem.setPreferredSize(new Dimension(0, 40));
         txtTimKiem.setBackground(NEN_INPUT);
@@ -386,7 +380,7 @@ public class MonthlyPassPanel extends JPanel {
         return panelPhai;
     }
 
-    // ==================== XỬ LÝ NGHIỆP VỤ ====================
+    //xử lý đăng ký
     private void xuLyDangKy() {
         String bienSo = txtBienSoDK.getText().trim().toUpperCase();
         String chuXe = txtChuXeDK.getText().trim();
@@ -400,34 +394,35 @@ public class MonthlyPassPanel extends JPanel {
             return;
         }
 
-        // Chặn đăng ký trùng biển số nếu đang có vé còn hạn
-        for (MonthlyPass ve : danhSachVe) {
-            if (ve.isConHieuLuc() && ve.getBienSo().equalsIgnoreCase(bienSo)) {
-                JOptionPane.showMessageDialog(this,
-                        "Biển số " + bienSo + " đang có vé hoạt động (" + ve.getMaVe() + ").\nHãy chọn vé đó để gia hạn!",
-                        "Trùng biển số", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+        try {
+            //đẩy sang ParkingManager để kiểm tra trùng, lưu vé và cộng doanh thu chung
+            MonthlyPass veMoi = quanLy.dangKyVeDinhKy(bienSo, loaiXe, chuXe, sdt, loaiVe);
+
+            //xóa trắng form đăng ký
+            txtBienSoDK.setText("");
+            txtChuXeDK.setText("");
+            txtSdtDK.setText("");
+            lblMaVeDuKien.setText("MÃ VÉ: " + quanLy.xemTruocMaVeDinhKyTiepTheo());
+
+            tuKhoaCu = "";
+            capNhatDanhSachPhai();
+            if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); //báo ParkingFrame cập nhật lại UI
+
+//            JOptionPane.showMessageDialog(this,
+//                    "Đăng ký thành công!\nMã vé: " + veMoi.getMaVe()
+//                            + "\nBiển số: " + veMoi.getBienSo()
+//                            + "\nHạn sử dụng: " + veMoi.getNgayHetHan().format(DF_NGAY)
+//                            + "\nPhí đã thu: " + dinhDangTien(veMoi.getPhiDaThu()),
+//                    "Đăng ký vé thành công", JOptionPane.INFORMATION_MESSAGE);
+            tuKhoaCu = "";
+            capNhatDanhSachPhai();
+            if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); //báo ParkingFrame cập nhật lại UI
+
+            //mở thẳng cửa sổ xem trước thẻ vé PDF
+            MonthlyPassTicketExporter.hienThiXemTruoc(this, veMoi);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Trùng biển số", JOptionPane.WARNING_MESSAGE);
         }
-
-        MonthlyPass veMoi = new MonthlyPass(sinhMaVeMoi(), bienSo, loaiXe, chuXe, sdt, loaiVe, LocalDate.now());
-        danhSachVe.add(0, veMoi); // Đưa vé mới lên đầu
-
-        // Xóa trắng form đăng ký
-        txtBienSoDK.setText("");
-        txtChuXeDK.setText("");
-        txtSdtDK.setText("");
-        lblMaVeDuKien.setText("MÃ VÉ: " + xemTruocMaVeTiepTheo());
-
-        tuKhoaCu = "";
-        capNhatDanhSachPhai();
-
-        JOptionPane.showMessageDialog(this,
-                "Đăng ký thành công!\nMã vé: " + veMoi.getMaVe()
-                        + "\nBiển số: " + veMoi.getBienSo()
-                        + "\nHạn sử dụng: " + veMoi.getNgayHetHan().format(DF_NGAY)
-                        + "\nPhí đã thu: " + dinhDangTien(veMoi.getPhiDaThu()),
-                "Đăng ký vé thành công", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void moManChiTiet(MonthlyPass ve) {
@@ -472,6 +467,7 @@ public class MonthlyPassPanel extends JPanel {
         veDangChon.setSoDienThoai(sdtMoi);
         tuKhoaCu = "";
         capNhatDanhSachPhai();
+        if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); // đồng bộ tên chủ xe sang bãi đỗ
         JOptionPane.showMessageDialog(this, "Đã lưu thay đổi thông tin vé " + veDangChon.getMaVe() + "!");
     }
 
@@ -486,29 +482,35 @@ public class MonthlyPassPanel extends JPanel {
                 "Xác nhận gia hạn", JOptionPane.YES_NO_OPTION);
         if (chon != JOptionPane.YES_OPTION) return;
 
-        veDangChon.giaHan();
+        try {
+            quanLy.giaHanVeDinhKy(veDangChon); // gọi qua ParkingManager để cộng doanh thu và đồng bộ xe đang gửi
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể gia hạn", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         tuKhoaCu = "";
         capNhatDanhSachPhai();
         moManChiTiet(veDangChon);
+        if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); // cập nhật lại Dashboard và Bãi đỗ
         JOptionPane.showMessageDialog(this,
                 "Gia hạn thành công!\nNgày hết hạn mới: " + veDangChon.getNgayHetHan().format(DF_NGAY));
     }
 
-    // ==================== VẼ DANH SÁCH THẺ & TÌM KIẾM ====================
+    // tạo list thẻ và tìm kiếm
     private void capNhatDanhSachPhai() {
         khungDanhSach.removeAll();
         theTheoVe.clear();
 
         List<MonthlyPass> dsHoatDong = new ArrayList<>();
         List<MonthlyPass> dsHetHan = new ArrayList<>();
-        for (MonthlyPass ve : danhSachVe) {
+        for (MonthlyPass ve : quanLy.getDanhSachVeDinhKy()){
             if (ve.isConHieuLuc()) dsHoatDong.add(ve);
             else dsHetHan.add(ve);
         }
 
         lblDemTongVe.setText(dsHoatDong.size() + " hoạt động");
 
-        // Cụm 1: Đang hoạt động
+        //cụm 1: Đang hoạt động
         khungDanhSach.add(taoTieuDeCum("ĐANG HOẠT ĐỘNG (" + dsHoatDong.size() + ")", MAU_XANH_LA));
         khungDanhSach.add(Box.createVerticalStrut(8));
         if (dsHoatDong.isEmpty()) {
@@ -522,7 +524,7 @@ public class MonthlyPassPanel extends JPanel {
             }
         }
 
-        // Cụm 2: Đã hết hạn (Lịch sử) nằm ngay bên dưới khi kéo hết phần trên
+        //cụm 2: Đã hết hạn + lịch sử
         khungDanhSach.add(Box.createVerticalStrut(12));
         khungDanhSach.add(taoTieuDeCum("ĐÃ HẾT HẠN - LỊCH SỬ (" + dsHetHan.size() + ")", MAU_DO));
         khungDanhSach.add(Box.createVerticalStrut(8));
@@ -549,7 +551,7 @@ public class MonthlyPassPanel extends JPanel {
         card.setBackground(NEN_INPUT);
         card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        // Dòng 1: Icon + Biển số chuẩn (trái) | Mã vé (phải)
+        //Dòng 1: icon + biển số + mã vé
         JPanel dongTren = new JPanel(new BorderLayout());
         dongTren.setOpaque(false);
 
@@ -574,7 +576,7 @@ public class MonthlyPassPanel extends JPanel {
         dongTren.add(cumXe, BorderLayout.WEST);
         dongTren.add(lblMa, BorderLayout.EAST);
 
-        // Dòng 2: Tên chủ xe (trái) | Trạng thái màu (phải)
+        //Dòng 2: Tên chủ xe + trạng thái
         JPanel dongDuoi = new JPanel(new BorderLayout());
         dongDuoi.setOpaque(false);
 
@@ -667,7 +669,7 @@ public class MonthlyPassPanel extends JPanel {
             @Override public void removeUpdate(DocumentEvent e) { reset(); }
             @Override public void changedUpdate(DocumentEvent e) { reset(); }
         });
-
+//tìm kiếm
         txtTimKiem.addActionListener(e -> {
             String tuKhoa = txtTimKiem.getText().trim().toLowerCase();
             if (tuKhoa.isEmpty()) {
@@ -682,7 +684,7 @@ public class MonthlyPassPanel extends JPanel {
                 ketQuaTim.clear();
                 viTriTim = 0;
 
-                // Quét theo thứ tự hiển thị trong danh sách (Hoạt động trước, Hết hạn sau)
+                //scan tìm kiếm thẻ
                 for (MonthlyPass ve : theTheoVe.keySet()) {
                     boolean khop = ve.getBienSo().toLowerCase().contains(tuKhoa)
                             || ve.getMaVe().toLowerCase().contains(tuKhoa)
@@ -717,7 +719,6 @@ public class MonthlyPassPanel extends JPanel {
         });
     }
 
-    // ==================== HELPER UI ====================
     private void capNhatNhanTrangThai(MonthlyPass ve) {
         MonthlyPass.TrangThai tt = ve.getTrangThai();
         lblTrangThaiCT.setForeground(mauTrangThai(tt));
@@ -804,17 +805,16 @@ public class MonthlyPassPanel extends JPanel {
         return String.format("%,d", soTien).replace(",", ".") + "đ";
     }
 
-    // Hàm tra cứu nhanh cho ParkingManager / ParkingFrame dùng khi check-in/check-out
-    public MonthlyPass timVeConHieuLuc(String bienSo) {
-        for (MonthlyPass ve : danhSachVe) {
-            if (ve.isConHieuLuc() && ve.getBienSo().equalsIgnoreCase(bienSo.trim())) {
-                return ve;
-            }
-        }
-        return null;
+    // làm mới hiển thị phí đăng ký khi biểu phí bị đổi từ tab Cài đặt
+    public void capNhatGiaHienThi() {
+        if (cboLoaiXeDK == null || cboLoaiVeDK == null || lblPhiDK == null) return;
+        long gia = MonthlyPass.tinhGiaVe(
+                (String) cboLoaiXeDK.getSelectedItem(),
+                (String) cboLoaiVeDK.getSelectedItem()
+        );
+        lblPhiDK.setText(dinhDangTien(gia));
     }
 
-    // Panel giúp danh sách bên phải luôn co giãn đúng bề rộng, không hiện thanh cuộn ngang
     private static class ScrollableListPanel extends JPanel implements Scrollable {
         public ScrollableListPanel(LayoutManager layout) { super(layout); }
         @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
