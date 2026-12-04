@@ -12,15 +12,55 @@ public class ParkingSlotButton extends JButton {
     private Vehicle xe;
     private LocalDateTime gioVao;
     private String nhanVeDinhKy;
+    private boolean dangHover = false; // trạng thái chuột đang trỏ vào ô
+    private float mucHover = 0f;       // độ sáng hover mượt (0.0 -> 1.0)
+    private Timer timerHover;
+
+    public ParkingSlotButton(String maViTri) {
+        this.maViTri = maViTri;
+        setFocusPainted(false);
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+//GIAO DIỆN
+        //hiệu ứng hover khi rê chuột vào/ra ô đỗ
+        addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                dangHover = true;
+                chayHoverMuot();
+            }
+
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                dangHover = false;
+                chayHoverMuot();
+            }
+        });
+    }
+
+    private void chayHoverMuot() {
+        if (timerHover == null) {
+            timerHover = new Timer(16, e -> {
+                float mucTieu = dangHover ? 1f : 0f;
+                float buoc = 0.16f;
+                if (Math.abs(mucTieu - mucHover) <= buoc) {
+                    mucHover = mucTieu;
+                    timerHover.stop();
+                } else {
+                    mucHover += (mucTieu > mucHover) ? buoc : -buoc;
+                }
+                repaint();
+            });
+        }
+        if (!timerHover.isRunning()) {
+            timerHover.start();
+        }
+    }
+
 
 
     private static final DateTimeFormatter DINH_DANG_GIO =
             DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    public ParkingSlotButton(String maViTri) {
-        this.maViTri = maViTri;
-        setFocusPainted(false);
-    }
 
     // Nhận dữ liệu để cập nhật hình vẽ
     public void capNhat(ParkingSlot viTri) {
@@ -51,6 +91,15 @@ public class ParkingSlotButton extends JButton {
 
             int w = getWidth();
             int h = getHeight();
+
+            //lớp phủ sáng nhẹ khi hover chuột
+            if (mucHover > 0.01f) {
+                g2.setColor(new Color(255, 255, 255, Math.round(24 * mucHover)));
+                g2.fillRect(0, 0, w, h);
+                g2.setColor(new Color(242, 183, 5, Math.round(130 * mucHover)));
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawRect(2, 2, w - 5, h - 5);
+            }
 
             // 1. Mã vị trí ở góc trái trên
             g2.setFont(AppFonts.bodyBold(12f));

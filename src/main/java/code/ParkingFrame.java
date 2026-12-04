@@ -532,6 +532,7 @@ public class ParkingFrame {
             nutSuaXe.setEnabled(true);
             nhapBienSo.setText("");
             formNhanXe.setVisible(false);//sau khi nhận xe, ô nhập sẽ được xóa và form tự ẩn
+            ToastNotification.success(frame, "Đã nhận " + loaiXe + " " + bienSo.toUpperCase(Locale.ROOT) + " (" + veMoi.getMaVeHienThi() + ")");
         });
 
 
@@ -612,6 +613,7 @@ public class ParkingFrame {
             nutNhanXe.setEnabled(true);
             nutSuaXe.setEnabled(false);
             formNhanXe.setVisible(true);
+            ToastNotification.success(frame, "Đã trả xe " + xe.getBienSo() + " - Thu " + dinhDangTien(ve.getPhiGui()));
             System.out.println("Đã trả xe: "+ xe.getBienSo()+ " tại slot "+ve.getMaViTri()+" ;Đã thu: " + ve.getPhiGui() + " VND");
         });
 
@@ -686,9 +688,7 @@ public class ParkingFrame {
                 chiTietXe.capNhat(viTriDangChon, veDKMoi, veDangGui != null ? veDangGui.getMaVeHienThi() : null);
                 lichSuPanel.capNhatLichSu(quanLy.getDanhSachVe());
 
-                JOptionPane.showMessageDialog(
-                        frame, "Đã cập nhật thông tin xe!"
-                );
+                ToastNotification.success(frame, "Đã cập nhật thông tin xe " + bienSoMoi + "!");
 
             } catch (IllegalArgumentException | IllegalStateException ex) {
                 JOptionPane.showMessageDialog(
@@ -1048,9 +1048,9 @@ public class ParkingFrame {
             //kiểm tra số lượng kết quả
             int tongSo = danhSachKetQua.size();
             if (tongSo == 0) {
-                lblKetQuaTim.setForeground(new Color(220, 53, 69)); // Đỏ
+                lblKetQuaTim.setForeground(new Color(220, 53, 69));
                 lblKetQuaTim.setText("Không tìm thấy xe nào");
-                JOptionPane.showMessageDialog(frame, "Không có xe nào chứa biển số: " + tuKhoa);
+                ToastNotification.warning(frame, "Không có xe nào chứa biển số: " + tuKhoa);
                 return;
             }
 

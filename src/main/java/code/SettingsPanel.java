@@ -188,16 +188,23 @@ public class SettingsPanel extends JPanel {
     }
 
     private void xuLyLuuCaiDat() {
+        int otoNgay, otoDem, xmNgay, xmDem;
+        long otoTuan, otoThang, xmTuan, xmThang;
         try {
-            int otoNgay = docGiaInt(txtOtoNgay, "Ô tô - Ban ngày");
-            int otoDem = docGiaInt(txtOtoDem, "Ô tô - Ban đêm");
-            int xmNgay = docGiaInt(txtXeMayNgay, "Xe máy - Ban ngày");
-            int xmDem = docGiaInt(txtXeMayDem, "Xe máy - Ban đêm");
+            otoNgay = docGiaInt(txtOtoNgay, "Ô tô - Ban ngày");
+            otoDem = docGiaInt(txtOtoDem, "Ô tô - Ban đêm");
+            xmNgay = docGiaInt(txtXeMayNgay, "Xe máy - Ban ngày");
+            xmDem = docGiaInt(txtXeMayDem, "Xe máy - Ban đêm");
 
-            long otoTuan = docGiaLong(txtOtoTuan, "Ô tô - Vé tuần");
-            long otoThang = docGiaLong(txtOtoThang, "Ô tô - Vé tháng");
-            long xmTuan = docGiaLong(txtXeMayTuan, "Xe máy - Vé tuần");
-            long xmThang = docGiaLong(txtXeMayThang, "Xe máy - Vé tháng");
+            otoTuan = docGiaLong(txtOtoTuan, "Ô tô - Vé tuần");
+            otoThang = docGiaLong(txtOtoThang, "Ô tô - Vé tháng");
+            xmTuan = docGiaLong(txtXeMayTuan, "Xe máy - Vé tuần");
+            xmThang = docGiaLong(txtXeMayThang, "Xe máy - Vé tháng");
+        } catch (IllegalArgumentException ex) {
+            //Lỗi nhập liệu nhẹ (bỏ trống, sai chữ số) -> báo nhanh bằng toast vàng
+            ToastNotification.warning(this, ex.getMessage());
+            return;
+        }
 
             int sucChuaOtoMoi = (Integer) spnSucChuaOto.getValue();
             int sucChuaXeMayMoi = (Integer) spnSucChuaXeMay.getValue();
@@ -213,7 +220,7 @@ public class SettingsPanel extends JPanel {
                 MonthlyPass.setGiaXeMayTuan(xmTuan);
                 MonthlyPass.setGiaXeMayThang(xmThang);
             };
-
+        try {
             if (onApply != null) {
                 onApply.onApply(sucChuaOtoMoi, sucChuaXeMayMoi, apDungGia);
             } else {

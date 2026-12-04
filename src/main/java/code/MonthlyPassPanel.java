@@ -19,6 +19,7 @@ public class MonthlyPassPanel extends JPanel {
     private static final Color NEN_INPUT = new Color(34, 39, 43);
     private static final Color NEN_KHOA = new Color(22, 26, 29);
     private static final Color NEN_CHON = new Color(53, 60, 66);
+    private static final Color NEN_HOVER = new Color(43, 50, 56);
     private static final Color VIEN_KE = new Color(50, 58, 63);
     private static final Color CHU_CHINH = new Color(231, 234, 235);
     private static final Color CHU_PHU = new Color(152, 162, 168);
@@ -389,8 +390,7 @@ public class MonthlyPassPanel extends JPanel {
         String loaiVe = (String) cboLoaiVeDK.getSelectedItem();
 
         if (bienSo.isEmpty() || chuXe.isEmpty() || sdt.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ Biển số, Chủ xe và Số điện thoại!",
-                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            ToastNotification.warning(this, "Vui lòng nhập đầy đủ Biển số, Chủ xe và Số điện thoại!");
             return;
         }
 
@@ -420,6 +420,7 @@ public class MonthlyPassPanel extends JPanel {
 
             //mở thẳng cửa sổ xem trước thẻ vé PDF
             MonthlyPassTicketExporter.hienThiXemTruoc(this, veMoi);
+            ToastNotification.success(this, "Đã phát hành " + veMoi.getMaVe() + " cho xe " + veMoi.getBienSo());
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Trùng biển số", JOptionPane.WARNING_MESSAGE);
         }
@@ -458,8 +459,7 @@ public class MonthlyPassPanel extends JPanel {
         String sdtMoi = txtSdtCT.getText().trim();
 
         if (chuMoi.isEmpty() || sdtMoi.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Tên chủ xe và Số điện thoại không được để trống!",
-                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            ToastNotification.warning(this, "Tên chủ xe và Số điện thoại không được để trống!");
             return;
         }
 
@@ -481,6 +481,8 @@ public class MonthlyPassPanel extends JPanel {
                         + " (" + veDangChon.getBienSo() + ")?\nPhí gia hạn: " + dinhDangTien(phi),
                 "Xác nhận gia hạn", JOptionPane.YES_NO_OPTION);
         if (chon != JOptionPane.YES_OPTION) return;
+        else{if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); // đồng bộ tên chủ xe sang bãi đỗ
+            ToastNotification.success(this, "Đã lưu thay đổi thông tin vé " + veDangChon.getMaVe() + "!");}
 
         try {
             quanLy.giaHanVeDinhKy(veDangChon); // gọi qua ParkingManager để cộng doanh thu và đồng bộ xe đang gửi
@@ -492,8 +494,7 @@ public class MonthlyPassPanel extends JPanel {
         capNhatDanhSachPhai();
         moManChiTiet(veDangChon);
         if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); // cập nhật lại Dashboard và Bãi đỗ
-        JOptionPane.showMessageDialog(this,
-                "Gia hạn thành công!\nNgày hết hạn mới: " + veDangChon.getNgayHetHan().format(DF_NGAY));
+        ToastNotification.success(this, "Gia hạn " + veDangChon.getMaVe() + " thành công! Hạn mới: " + veDangChon.getNgayHetHan().format(DF_NGAY));
     }
 
     // tạo list thẻ và tìm kiếm
@@ -598,6 +599,20 @@ public class MonthlyPassPanel extends JPanel {
             @Override
             public void mouseClicked(MouseEvent e) {
                 moManChiTiet(ve);
+            }
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                if (ve != veDangChon) {
+                    card.setBackground(NEN_HOVER);
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (ve != veDangChon) {
+                    card.setBackground(NEN_INPUT);
+                }
             }
         });
         return card;
