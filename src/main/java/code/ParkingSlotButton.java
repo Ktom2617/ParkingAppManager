@@ -194,17 +194,17 @@ public class ParkingSlotButton extends JButton {
             int yChu = yBien
                     + (caoBien - fmBien.getHeight()) / 2
                     + fmBien.getAscent()+4;
-
+            bienSo = bienSo.replaceAll(
+                    "^(\\d{2}[A-Z]{1,2}\\d?)-?(\\d{3})\\.?([0-9]{2})$",
+                    "$1-$2.$3"
+            );//format biển số
             g2.drawString(
                     bienSo,
                     xBien + (rongBien - fmBien.stringWidth(bienSo)) / 2,
                     yChu
             );
 
-            bienSo = bienSo.replaceAll(
-                    "^(\\d{2}[A-Z]{1,2}\\d?)-?(\\d{3})\\.?([0-9]{2})$",
-                    "$1-$2.$3"
-            );//format biển số
+
 
             // 9. Giờ vào nằm dưới cùng
             if (gioVao != null) {

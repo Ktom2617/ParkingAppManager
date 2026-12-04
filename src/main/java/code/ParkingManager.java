@@ -76,6 +76,19 @@ public class ParkingManager {
                             + ").\nHãy chọn vé đó để gia hạn!"
             );
         }
+// chặn nếu biển số đang gửi trong bãi với loại xe khác
+        String bienChuan = chuanHoaBienSo(bienSo);
+        for (ParkingTicket ve : danhSachVe) {
+            if (ve.isActive()
+                    && chuanHoaBienSo(ve.getVehicle().getBienSo()).equals(bienChuan)
+                    && !ve.getVehicle().getLoaiXe().equalsIgnoreCase(loaiXe)) {
+                throw new IllegalArgumentException(
+                        "Biển số " + bienSo.trim().toUpperCase(java.util.Locale.ROOT)
+                                + " hiện đang gửi trong bãi ở khu " + ve.getVehicle().getLoaiXe()
+                                + ", không thể đăng ký vé định kỳ cho " + loaiXe + "!"
+                );
+            }
+        }
         MonthlyPass veMoi = new MonthlyPass(
                 sinhMaVeDinhKyMoi(), bienSo, loaiXe, chuXe, soDienThoai, loaiVe, LocalDate.now()
         );
@@ -143,6 +156,8 @@ public class ParkingManager {
                 }
             }
         }
+        // chặn nếu biển số đã có vé định kỳ của loại xe khác
+        kiemTraLechLoaiXeVoiVeDinhKy(xe);
         slot.parkVehicle(xe);
         //tự động kiểm tra xem xe vào bãi có vé định kỳ còn hạn không
         MonthlyPass veDK = timVeDinhKyHieuLuc(xe.getBienSo(), xe.getLoaiXe());
@@ -268,6 +283,8 @@ public class ParkingManager {
             }
         }
         // 4. Cap nhat dong bo
+        // chặn nếu biển số đã có vé định kỳ của loại xe khác
+        kiemTraLechLoaiXeVoiVeDinhKy(xeMoi);
         slot.capNhatXe(xeMoi);
         veCanSua.capNhatXe(xeMoi);
         //cập nhật lại liên kết vé định kỳ theo biển số/loại xe mới
@@ -278,7 +295,17 @@ public class ParkingManager {
             veCanSua.setMaVeLuot(sinhMaVeLuotMoi());
         }
     }
-
+    //chặn nhận hoặc sửa thành loại xe khác với vé định kỳ đang có hiệu lực
+    private void kiemTraLechLoaiXeVoiVeDinhKy(Vehicle xe) {
+        MonthlyPass veDK = timVeDinhKyHieuLuc(xe.getBienSo());
+        if (veDK != null && !veDK.getLoaiXe().equalsIgnoreCase(xe.getLoaiXe())) {
+            throw new IllegalArgumentException(
+                    "Biển số " + xe.getBienSo().toUpperCase(java.util.Locale.ROOT)
+                            + " đã có vé định kỳ cho " + veDK.getLoaiXe()
+                            + " (" + veDK.getMaVe() + "), không thể áp dụng cho " + xe.getLoaiXe() + "!"
+            );
+        }
+    }
     private String chuanHoaBienSo(String bienSo) {
         return bienSo.toUpperCase(java.util.Locale.ROOT)
                 .replaceAll("[\\s.-]", "");

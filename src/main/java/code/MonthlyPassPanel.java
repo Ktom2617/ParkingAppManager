@@ -81,18 +81,32 @@ public class MonthlyPassPanel extends JPanel {
         vungTrai.setOpaque(false);
         vungTrai.add(taoManHinhDangKy(), "DANG_KY");
         vungTrai.add(taoManHinhChiTiet(), "CHI_TIET");
+        vungTrai.setMinimumSize(new Dimension(380, 0));
 
         JPanel vungPhai = taoKhungDanhSachPhai();
+        vungPhai.setMinimumSize(new Dimension(260, 0));
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, vungTrai, vungPhai);
         split.setResizeWeight(0.65);
         split.setDividerSize(12);
         split.setBorder(null);
         split.setOpaque(false);
+        split.setContinuousLayout(true);
+
+        //set trc tỉ lệ 65/35 lần đầu
+        final boolean[] daDatTyLeChia = {false};
+        split.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                if (!daDatTyLeChia[0] && split.getWidth() > 0) {
+                    daDatTyLeChia[0] = true;
+                    SwingUtilities.invokeLater(() -> split.setDividerLocation(0.95));
+                }
+            }
+        });
 
         add(split, BorderLayout.CENTER);
         capNhatDanhSachPhai();
-        SwingUtilities.invokeLater(() -> split.setDividerLocation(0.65));
     }
 
     //TRÁI: form đăng ký
@@ -414,9 +428,6 @@ public class MonthlyPassPanel extends JPanel {
 //                            + "\nHạn sử dụng: " + veMoi.getNgayHetHan().format(DF_NGAY)
 //                            + "\nPhí đã thu: " + dinhDangTien(veMoi.getPhiDaThu()),
 //                    "Đăng ký vé thành công", JOptionPane.INFORMATION_MESSAGE);
-            tuKhoaCu = "";
-            capNhatDanhSachPhai();
-            if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); //báo ParkingFrame cập nhật lại UI
 
             //mở thẳng cửa sổ xem trước thẻ vé PDF
             MonthlyPassTicketExporter.hienThiXemTruoc(this, veMoi);
