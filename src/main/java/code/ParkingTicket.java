@@ -11,6 +11,7 @@ public class ParkingTicket {
     private String maVeDinhKy;
     private String loaiVeDinhKy;
     private String maVeLuot;
+    private int dbId = -1; //khóa chính trong bảng ve_gui_xe
 
     public ParkingTicket(Vehicle vehicle, String maViTri, LocalDateTime gioVao){//constructỏ
         this(vehicle, maViTri, gioVao, null, null);
@@ -31,6 +32,25 @@ public class ParkingTicket {
         this.maVeLuot = maVeLuot;
         ganVeDinhKy(veDinhKy);
     }
+
+    //constructor khôi phục nguyên trạng bản ghi từ MySQL
+    public ParkingTicket(int dbId, Vehicle vehicle, String maViTri, LocalDateTime gioVao,
+                         LocalDateTime gioRa, long phiGui, String maVeDinhKy,
+                         String loaiVeDinhKy, String maVeLuot) {
+        this.dbId = dbId;
+        this.vehicle = vehicle;
+        this.maViTri = maViTri;
+        this.gioVao = gioVao;
+        this.gioRa = gioRa;
+        this.phiGui = phiGui;
+        this.maVeDinhKy = maVeDinhKy;
+        this.loaiVeDinhKy = loaiVeDinhKy;
+        this.maVeLuot = maVeLuot;
+    }
+
+    public int getDbId() { return dbId; }
+    public void setDbId(int dbId) { this.dbId = dbId; }
+    public String getMaVeLuot() { return maVeLuot; }
 
     //gắn hoặc gỡ trạng thái vé định kỳ cho lượt gửi này
     public void ganVeDinhKy(MonthlyPass veDinhKy) {

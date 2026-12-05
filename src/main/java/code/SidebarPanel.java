@@ -9,21 +9,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
 
-// SIDEBAR ĐIỀU HƯỚNG KIỂU PILL TRƯỢT MƯỢT 60FPS
+// SIDEBAR ĐIỀU HƯỚNG + KHỐI PROFILE ĐÁY SIDEBAR
 public class SidebarPanel extends JPanel {
     private static final Color NEN_SIDEBAR = new Color(17, 20, 22);
     private static final Color VIEN_NGAN = new Color(38, 44, 49);
     private static final Color CHU_THUONG = new Color(152, 162, 168);
+    private static final Color CHU_CHINH = new Color(231, 234, 235);
     private static final Color CHU_HOVER = new Color(216, 222, 226);
     private static final Color MAU_VANG = new Color(242, 183, 5);
+    private static final Color MAU_NHAN_VIEN = new Color(59, 130, 246);
 
     private static final int RONG_MO = 192;
     private static final int RONG_GON = 68;
     private static final int PAD_TREN = 18;
-    private static final int PAD_DUOI = 16;
+    private static final int PAD_DUOI = 14;
     private static final int PAD_NGANG = 10;
     private static final int CHIEU_CAO_MUC = 48;
     private static final int KHOANG_CACH_MUC = 8;
+    private static final int CHIEU_CAO_PROFILE = 54;
+    private static final int KHOANG_CACH_PROFILE_THUGON = 6;
     private static final int THOI_LUONG_TRUOT_MS = 240;
 
     private static class MucMenu {
@@ -42,9 +46,14 @@ public class SidebarPanel extends JPanel {
     private final List<MucMenu> dsMuc = new ArrayList<>();
     private final IntConsumer onTabChanged;
 
+    private UserAccount nguoiDung;
+    private Runnable onDoiMatKhau;
+    private Runnable onDangXuat;
+
     private int tabDangChon = 0;
-    private int mucDangHover = -1; // >= 0: tab menu, -2: nút thu gọn, -1: khoảng trống
+    private int mucDangHover = -1; // >= 0: tab menu, -2: nút thu gọn, -3: khối profile, -1: khoảng trống
     private float hoverThuGon = 0f;
+    private float hoverProfile = 0f;
     private boolean dangMo = true;
 
     // Biến điều khiển animation trượt của khối Pill
@@ -88,11 +97,48 @@ public class SidebarPanel extends JPanel {
                     chonTab(muc, true);
                 } else if (muc == -2) {
                     daoTrangThaiThuGon();
+                } else if (muc == -3 && nguoiDung != null) {
+                    hienMenuTaiKhoan();
                 }
             }
         };
         addMouseListener(mouseHandler);
         addMouseMotionListener(mouseHandler);
+    }
+
+    public void setNguoiDung(UserAccount nguoiDung, Runnable onDoiMatKhau, Runnable onDangXuat) {
+        this.nguoiDung = nguoiDung;
+        this.onDoiMatKhau = onDoiMatKhau;
+        this.onDangXuat = onDangXuat;
+        repaint();
+    }
+
+    private void hienMenuTaiKhoan() {
+        JPopupMenu popup = new JPopupMenu();
+
+        JMenuItem itemTen = new JMenuItem(nguoiDung.getHoTen() + " (" + nguoiDung.getTenDangNhap() + ")");
+        itemTen.setEnabled(false);
+        itemTen.setFont(AppFonts.bodyBold(12f));
+
+        JMenuItem itemDoiMK = new JMenuItem("Đổi mật khẩu");
+        itemDoiMK.setFont(AppFonts.body(14f));
+        itemDoiMK.addActionListener(e -> {
+            if (onDoiMatKhau != null) onDoiMatKhau.run();
+        });
+
+        JMenuItem itemDangXuat = new JMenuItem("Đăng xuất");
+        itemDangXuat.setFont(AppFonts.bodyBold(14f));
+        itemDangXuat.setForeground(new Color(239, 68, 68));
+        itemDangXuat.addActionListener(e -> {
+            if (onDangXuat != null) onDangXuat.run();
+        });
+
+        popup.add(itemTen);
+        popup.addSeparator();
+        popup.add(itemDoiMK);
+        popup.add(itemDangXuat);
+
+        popup.show(this, getWidth() - 4, layToaDoYProfile());
     }
 
     public void themMuc(String ten, MenuIcon icon) {
@@ -161,6 +207,7 @@ public class SidebarPanel extends JPanel {
                 conChay = true;
             }
         }
+
         // 1b. Co giãn chiều rộng sidebar mượt (cubic ease-out)
         if (dangCoGian) {
             long daTroi = System.currentTimeMillis() - mocCoGianMs;
@@ -221,6 +268,14 @@ public class SidebarPanel extends JPanel {
             conChay = true;
         }
 
+        float dichHoverProfile = (mucDangHover == -3) ? 1f : 0f;
+        if (Math.abs(dichHoverProfile - hoverProfile) <= buoc) {
+            hoverProfile = dichHoverProfile;
+        } else {
+            hoverProfile += (dichHoverProfile > hoverProfile) ? buoc : -buoc;
+            conChay = true;
+        }
+
         repaint();
         if (!conChay) {
             timerAnim.stop();
@@ -232,8 +287,13 @@ public class SidebarPanel extends JPanel {
     }
 
     private int layToaDoYThuGon() {
-        int yToiThieu = layToaDoYMuc(dsMuc.size()) + 16;
+        int themProfile = (nguoiDung != null) ? (CHIEU_CAO_PROFILE + KHOANG_CACH_PROFILE_THUGON + 18) : 16;
+        int yToiThieu = layToaDoYMuc(dsMuc.size()) + themProfile;
         return Math.max(yToiThieu, getHeight() - PAD_DUOI - CHIEU_CAO_MUC);
+    }
+
+    private int layToaDoYProfile() {
+        return layToaDoYThuGon() - KHOANG_CACH_PROFILE_THUGON - CHIEU_CAO_PROFILE;
     }
 
     private int timMucTai(int x, int y) {
@@ -242,6 +302,12 @@ public class SidebarPanel extends JPanel {
             int yMuc = layToaDoYMuc(i);
             if (y >= yMuc && y <= yMuc + CHIEU_CAO_MUC) {
                 return i;
+            }
+        }
+        if (nguoiDung != null) {
+            int yProfile = layToaDoYProfile();
+            if (y >= yProfile && y <= yProfile + CHIEU_CAO_PROFILE) {
+                return -3;
             }
         }
         int yThuGon = layToaDoYThuGon();
@@ -253,8 +319,11 @@ public class SidebarPanel extends JPanel {
 
     @Override
     public String getToolTipText(MouseEvent e) {
-        if (dangMo) return null;
         int muc = timMucTai(e.getX(), e.getY());
+        if (muc == -3 && nguoiDung != null) {
+            return nguoiDung.getHoTen() + " (" + nguoiDung.getTenVaiTroHienThi() + ") - Nhấn để tùy chọn";
+        }
+        if (dangMo) return null;
         if (muc >= 0) return dsMuc.get(muc).ten;
         if (muc == -2) return "Mở rộng menu";
         return null;
@@ -271,7 +340,7 @@ public class SidebarPanel extends JPanel {
             int w = getWidth();
             int h = getHeight();
             int pillW = w - PAD_NGANG * 2;
-            double arc = dangMo ? 20.0 : 16.0;
+            double arc = dangMo ? 14.0 : 12.0;
 
             // Vạch ngăn dọc mảnh bên phải ngăn cách với vùng nội dung
             g2.setColor(VIEN_NGAN);
@@ -290,20 +359,15 @@ public class SidebarPanel extends JPanel {
             // 2. Vẽ khối Pill phẳng trượt mượt đằng sau tab đang chọn
             if (!dsMuc.isEmpty()) {
                 RoundRectangle2D pill = new RoundRectangle2D.Double(PAD_NGANG, pillY, pillW, CHIEU_CAO_MUC, arc, arc);
-
-                // Nền màu phẳng đồng bộ với tông xám đậm của app
                 g2.setColor(new Color(43, 49, 54));
                 g2.fill(pill);
-
-                // Viền phẳng mảnh
                 g2.setColor(new Color(58, 66, 72));
                 g2.setStroke(new BasicStroke(1f));
                 g2.draw(pill);
             }
-            // Tỷ lệ mở hiện tại (0.0 = thu gọn hẳn, 1.0 = mở rộng hẳn)
+
             float tyLeMo = (float) Math.max(0.0, Math.min(1.0,
                     (rongHienTai - RONG_GON) / (double) (RONG_MO - RONG_GON)));
-            // Chữ mờ nhanh hơn một chút để biến mất sạch trước khi viền chạm tới
             float alphaChu = Math.max(0f, Math.min(1f, (tyLeMo - 0.2f) / 0.8f));
 
             // 3. Vẽ icon và tiêu đề của từng mục (icon khóa cứng 1 cột dọc tuyệt đối)
@@ -336,7 +400,63 @@ public class SidebarPanel extends JPanel {
                 }
             }
 
-            // 4. Vẽ nút Thu gọn / Mở rộng ở đáy sidebar
+            // 4. Vẽ khối Profile (Avatar placeholder + Tên + Vai trò) ngay trên nút Thu gọn
+            if (nguoiDung != null) {
+                int yProfile = layToaDoYProfile();
+
+                // Vạch kẻ ngang mảnh ngăn cách khu menu với khu tài khoản
+                g2.setColor(VIEN_NGAN);
+                g2.drawLine(PAD_NGANG + 4, yProfile - 8, w - PAD_NGANG - 4, yProfile - 8);
+
+                if (hoverProfile > 0.01f) {
+                    g2.setColor(new Color(255, 255, 255, Math.round(16 * hoverProfile)));
+                    g2.fill(new RoundRectangle2D.Double(PAD_NGANG, yProfile, pillW, CHIEU_CAO_PROFILE, arc, arc));
+                }
+
+                // Ô vuông bo góc Avatar placeholder (thẳng trục dọc với các icon trên)
+                int kichThuocAv = 34;
+                int xAv = (RONG_GON - kichThuocAv) / 2;
+                int yAv = yProfile + (CHIEU_CAO_PROFILE - kichThuocAv) / 2;
+                Color mauNhan = nguoiDung.isAdmin() ? MAU_VANG : MAU_NHAN_VIEN;
+
+                RoundRectangle2D khungAv = new RoundRectangle2D.Double(xAv, yAv, kichThuocAv, kichThuocAv, 10, 10);
+                g2.setColor(new Color(43, 49, 54));
+                g2.fill(khungAv);
+                g2.setColor(new Color(mauNhan.getRed(), mauNhan.getGreen(), mauNhan.getBlue(), 130));
+                g2.setStroke(new BasicStroke(1.2f));
+                g2.draw(khungAv);
+
+                // 2 chữ cái viết tắt căn giữa ô avatar
+                g2.setFont(AppFonts.bodyBold(13f));
+                FontMetrics fmAv = g2.getFontMetrics();
+                String chuTat = nguoiDung.getChuCaiDau();
+                int xChuAv = xAv + (kichThuocAv - fmAv.stringWidth(chuTat)) / 2;
+                int yChuAv = yAv + (kichThuocAv - fmAv.getHeight()) / 2 + fmAv.getAscent();
+                g2.setColor(mauNhan);
+                g2.drawString(chuTat, xChuAv, yChuAv);
+
+                // Tên + Vai trò (tự mờ dần khi thu gọn sidebar)
+                if (alphaChu > 0.02f) {
+                    Graphics2D gText = (Graphics2D) g2.create();
+                    int xChuP = xAv + kichThuocAv + 10;
+                    int maxRongChu = Math.max(0, w - PAD_NGANG - 8 - xChuP);
+                    gText.setClip(xChuP, yProfile, maxRongChu, CHIEU_CAO_PROFILE);
+                    gText.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alphaChu));
+
+                    gText.setFont(AppFonts.bodyBold(13f));
+                    FontMetrics fmTen = gText.getFontMetrics();
+                    gText.setColor(CHU_CHINH);
+                    String tenHienThi = catChu(nguoiDung.getHoTen(), fmTen, maxRongChu);
+                    gText.drawString(tenHienThi, xChuP, yProfile + 23);
+
+                    gText.setFont(AppFonts.body(11f));
+                    gText.setColor(mauNhan);
+                    gText.drawString(nguoiDung.getTenVaiTroHienThi(), xChuP, yProfile + 39);
+                    gText.dispose();
+                }
+            }
+
+            // 5. Vẽ nút Thu gọn / Mở rộng ở đáy sidebar
             int yThuGon = layToaDoYThuGon();
             if (hoverThuGon > 0.01f) {
                 g2.setColor(new Color(255, 255, 255, Math.round(14 * hoverThuGon)));
@@ -367,6 +487,17 @@ public class SidebarPanel extends JPanel {
         } finally {
             g2.dispose();
         }
+    }
+
+    private static String catChu(String text, FontMetrics fm, int maxWidth) {
+        if (text == null || maxWidth <= 0) return "";
+        if (fm.stringWidth(text) <= maxWidth) return text;
+        String dots = "...";
+        int end = text.length();
+        while (end > 0 && fm.stringWidth(text.substring(0, end) + dots) > maxWidth) {
+            end--;
+        }
+        return end > 0 ? text.substring(0, end) + dots : dots;
     }
 
     private static Color tronMau(Color a, Color b, float t) {

@@ -17,9 +17,22 @@ public class ParkingFrame {
     private static ParkingSlot viTriDangChon = null;//nhớ parking slot nào đang đc chon
     private static int sucChuaOtoMax = 12; //sức chứa khu ô tô (đổi động từ tab Cài đặt)
     private static int sucChuaXeMayMax = 50; //sức chứa khu xe máy (đổi động từ tab Cài đặt)
-    public static void createWindow() {
+    public static void createWindow(UserAccount nguoiDung) {
+        //reset trạng thái tĩnh khi đăng xuất và mở lại cửa sổ mới
+        nutDangChon = null;
+        vienGoc = null;
+        viTriDangChon = null;
 //        Color MAU_TRONG = new Color(33, 40, 45);//màu của slot khi empty
 //        Color MAU_CO_XE = new Color(72, 68, 45);//màu của slot khi có xe
+        //check database trc khi chạy
+        String loiDB = DatabaseConnection.kiemTraKetNoi();
+        if (loiDB != null) {
+            JOptionPane.showMessageDialog(null,
+                    "Không kết nối được tới MySQL (parking_manager_db)!\n"
+                            + "Hãy bật dịch vụ MySQL và kiểm tra USER/PASSWORD trong DatabaseConnection.java.\n\nChi tiết: " + loiDB,
+                    "Lỗi kết nối cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         JFrame frame = new JFrame("Parking Manager System - Group 6");//tạo frame cửa số
         frame.setSize(900, 600);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -51,6 +64,12 @@ public class ParkingFrame {
 
         String[] bienSoXe = new String[12];//mảng lưu biển số xe
         ParkingManager quanLy = new ParkingManager();//quan lý đỗ xe bên class ParkingManagẻr
+        if (nguoiDung != null) {
+            quanLy.setNguoiDungHienTai(nguoiDung.getTenDangNhap());
+        }//truyen ten đăng nhap hien tai vào quanLy
+        int[] sucChuaDB = quanLy.napCauHinhHeThong();//nạp cấu hình cho mysql
+        sucChuaOtoMax = sucChuaDB[0];
+        sucChuaXeMayMax = sucChuaDB[1];
         HistoryPanel lichSuPanel = new HistoryPanel();//quản lý lịch sử
         JLabel soDangCoOto = new JLabel("0");//phục vụ cho hiển thị số liệu thống kê ở giao diện chính
         JLabel soDangCoXeMay = new JLabel("0");
@@ -269,12 +288,12 @@ public class ParkingFrame {
         };
 
         // lặp tạo các ô đỗ ô tô ban đầu
-        for (int i = 1; i <= sucChuaOtoMax; i++) {//mỗi lần lặp tạo 1 nút mới JButton
-            ParkingSlot parkingSlot = new ParkingSlot("A" + i);
-            if (i == 1) {
-                quanLy.checkIn(parkingSlot, new Car("36A-36367"));//du lieu demo thử, hệ thống quản lý sẽ thục hiện việc check-in xe
-            }
-            dsSlotOto.add(parkingSlot);
+        //tạo các ô đỗ ô tô ban đầu và khôi phục xe đang gửi từ MySQL
+        for (int i = 1; i <= sucChuaOtoMax; i++) {
+            dsSlotOto.add(new ParkingSlot("A" + i));
+        }
+        quanLy.khoiPhucXeDangDoLenBai(dsSlotOto, baiXeMay);
+        for (ParkingSlot parkingSlot : dsSlotOto) {
             nutTheoViTri.put(parkingSlot, taoNutSlotOto.apply(parkingSlot));
         }
         veLaiSoDoOto.run();
@@ -397,9 +416,9 @@ public class ParkingFrame {
 
         JPanel stats = new JPanel(new GridLayout(1, 4, 12, 0));//tạo giao dien thẻ thống kê/thông tin
         stats.setOpaque(false);
-        // Tạo label tĩnh cho Sức chứa
-        JLabel sucChuaOto = new JLabel("12");
-        JLabel sucChuaXeMay = new JLabel("50");
+        // Tạo label cho Sức chứa
+        JLabel sucChuaOto = new JLabel(String.valueOf(sucChuaOtoMax));
+        JLabel sucChuaXeMay = new JLabel(String.valueOf(sucChuaXeMayMax));
 
         stats.add(createStatCard("SỨC CHỨA", sucChuaOto, sucChuaXeMay));
         stats.add(createStatCard("ĐANG CÓ XE", soDangCoOto, soDangCoXeMay));
@@ -895,10 +914,6 @@ public class ParkingFrame {
         khungXeMay.add(scrollXeMay, BorderLayout.CENTER);
         tabKhuVuc.addTab("KHU XE MÁY", khungXeMay);
         capNhatBangXeMay.run();
-        khungXeMay.add(headKXM, BorderLayout.NORTH);
-        khungXeMay.add(scrollXeMay, BorderLayout.CENTER);
-        tabKhuVuc.addTab("KHU XE MÁY", khungXeMay);
-        capNhatBangXeMay.run();
 
         //tự động làm mới cột đang gửi và phí tạm tính mỗi 30s
         Timer timerBangXeMay = new Timer(30000, e -> {
@@ -1121,11 +1136,12 @@ public class ParkingFrame {
 
         //TAB thóng kê
         StatsPanel thongKePanel = new StatsPanel(quanLy);
+        thongKePanel.setSucChua(sucChuaOtoMax, sucChuaXeMayMax);
 
 
 
         // TAB cài đặt
-        SettingsPanel caiDatPanel = new SettingsPanel(sucChuaOtoMax, sucChuaXeMayMax, (otoMoi, xmMoi, apDungGia) -> {
+        SettingsPanel caiDatPanel = new SettingsPanel(sucChuaOtoMax, sucChuaXeMayMax, nguoiDung, (otoMoi, xmMoi, apDungGia) -> {
             // 1. Kiểm tra không cho giảm sức chứa đè lên ô ô tô đang có xe
             if (otoMoi < dsSlotOto.size()) {
                 for (int i = otoMoi; i < dsSlotOto.size(); i++) {
@@ -1215,30 +1231,54 @@ public class ParkingFrame {
             sucChuaXeMay.setText(String.valueOf(sucChuaXeMayMax));
             veThangPanel.capNhatGiaHienThi();
             thongKePanel.setSucChua(sucChuaOtoMax, sucChuaXeMayMax);
+            quanLy.luuCauHinhHeThong(sucChuaOtoMax, sucChuaXeMayMax);
             dongBoToanHeThong.run();
         });
 
-        // MENU SIDEBAR + CARDLAYOUT CHUYỂN TAB
+        // MENU SIDEBAR + CARDLAYOUT CHUYỂN TAB (PHÂN QUYỀN ADMIN / STAFF)
+        boolean laAdmin = (nguoiDung == null || nguoiDung.isAdmin());
         CardLayout cardManHinh = new CardLayout();
         JPanel vungNoiDung = new JPanel(cardManHinh);
         vungNoiDung.setBackground(new Color(17, 20, 22));
         vungNoiDung.add(cuonTrang, "TAB_0");
         vungNoiDung.add(veThangPanel, "TAB_1");
-        vungNoiDung.add(thongKePanel, "TAB_2");
-        vungNoiDung.add(caiDatPanel, "TAB_3");
+        if (laAdmin) {
+            vungNoiDung.add(thongKePanel, "TAB_2");
+            vungNoiDung.add(caiDatPanel, "TAB_3");
+        }
 
         SidebarPanel sidebar = new SidebarPanel(index -> {
             cardManHinh.show(vungNoiDung, "TAB_" + index);
-            //Mỗi khi chuyển sang tab thống kê (index 2) -> tự làm mới dữ liệu và chạy effect
-            if (index == 2) {
+            // Mỗi khi chuyển sang tab thống kê (index 2) -> tự làm mới dữ liệu và chạy effect
+            if (index == 2 && laAdmin) {
                 thongKePanel.lamMoiVaChayHieuUng();
             }
         });
-        //thêm các tab kèm theo icon vừa tạo
         sidebar.themMuc("BÃI ĐỖ", new MenuIcon(0));
         sidebar.themMuc("VÉ ĐỊNH KỲ", new MenuIcon(1));
-        sidebar.themMuc("THỐNG KÊ", new MenuIcon(2));
-        sidebar.themMuc("CÀI ĐẶT", new MenuIcon(3));
+        if (laAdmin) {
+            sidebar.themMuc("THỐNG KÊ", new MenuIcon(2));
+            sidebar.themMuc("CÀI ĐẶT", new MenuIcon(3));
+        }
+
+        // Gắn khối Profile (Avatar placeholder + Tên + Popup Đổi mật khẩu / Đăng xuất)
+        if (nguoiDung != null) {
+            sidebar.setNguoiDung(
+                    nguoiDung,
+                    () -> moHopThoaiDoiMatKhau(frame, nguoiDung),
+                    () -> {
+                        int chon = JOptionPane.showConfirmDialog(frame,
+                                "Bạn có chắc muốn đăng xuất khỏi tài khoản " + nguoiDung.getTenDangNhap() + "?",
+                                "Xác nhận đăng xuất", JOptionPane.YES_NO_OPTION);
+                        if (chon == JOptionPane.YES_OPTION) {
+                            timerDongHo.stop();
+                            timerBangXeMay.stop();
+                            frame.dispose();
+                            new LoginFrame().setVisible(true);
+                        }
+                    }
+            );
+        }
 
         JPanel giaoDienChinh = new JPanel(new BorderLayout());
         giaoDienChinh.setBackground(new Color(17, 20, 22));
@@ -1247,9 +1287,7 @@ public class ParkingFrame {
 
         frame.setContentPane(giaoDienChinh);
         frame.setVisible(true);
-        split.setDividerLocation(0.68);
-
-    }
+        split.setDividerLocation(0.68);}
 
     // Hàm 1: Thẻ hiển thị đơn - Dùng cho label doanh thu
     private static JPanel createStatCard(String ten, JLabel number) {
@@ -1363,6 +1401,50 @@ public class ParkingFrame {
                 ((ParkingSlotButton) nut).capNhat(viTri, veDK != null ? veDK.getLoaiVe() : null);
             }
         }
+    }
+//xử lý đổi mật khẩu
+    private static void moHopThoaiDoiMatKhau(JFrame frame, UserAccount nguoiDung) {
+        JPasswordField txtCu = new JPasswordField();
+        JPasswordField txtMoi = new JPasswordField();
+        JPasswordField txtNhapLai = new JPasswordField();
+
+        JPanel form = new JPanel(new GridLayout(0, 1, 0, 8));
+        form.add(new JLabel("Mật khẩu hiện tại:"));
+        form.add(txtCu);
+        form.add(new JLabel("Mật khẩu mới (tối thiểu 4 ký tự):"));
+        form.add(txtMoi);
+        form.add(new JLabel("Nhập lại mật khẩu mới:"));
+        form.add(txtNhapLai);
+
+        int chon = JOptionPane.showConfirmDialog(frame, form,
+                "Đổi mật khẩu - " + nguoiDung.getTenDangNhap(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (chon != JOptionPane.OK_OPTION) return;
+
+        String mkCu = new String(txtCu.getPassword());
+        String mkMoi = new String(txtMoi.getPassword());
+        String mkLai = new String(txtNhapLai.getPassword());
+
+        if (mkCu.isEmpty() || mkMoi.isEmpty()) {
+            ToastNotification.warning(frame, "Không được để trống mật khẩu!");
+            return;
+        }
+        if (mkMoi.length() < 4) {
+            ToastNotification.warning(frame, "Mật khẩu mới phải có ít nhất 4 ký tự!");
+            return;
+        }
+        if (!mkMoi.equals(mkLai)) {
+            ToastNotification.warning(frame, "Mật khẩu nhập lại không khớp!");
+            return;
+        }
+
+        AccountDAO dao = new AccountDAO();
+        if (!dao.kiemTraMatKhau(nguoiDung.getId(), mkCu)) {
+            ToastNotification.warning(frame, "Mật khẩu hiện tại không đúng!");
+            return;
+        }
+        dao.doiMatKhau(nguoiDung.getId(), mkMoi);
+        ToastNotification.success(frame, "Đổi mật khẩu thành công!");
     }
 
     private static class TrangCuonPanel extends JPanel implements Scrollable {//cuộn panel dể xem history

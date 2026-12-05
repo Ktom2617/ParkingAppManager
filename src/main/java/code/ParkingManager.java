@@ -1,34 +1,95 @@
 package code;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.time.LocalDate;
+import java.util.Map;
 
 public class ParkingManager {
-    private ArrayList<ParkingTicket> danhSachVe = new ArrayList<>();
-//ds quản lý vé đinh kỳ
-    private ArrayList<MonthlyPass> danhSachVeDinhKy = new ArrayList<>();
+    private final ParkingDAO dao = new ParkingDAO();
+    private final ArrayList<ParkingTicket> danhSachVe = new ArrayList<>();
+    // ds quản lý vé định kỳ
+    private final ArrayList<MonthlyPass> danhSachVeDinhKy = new ArrayList<>();
     private int boDemMaVeDinhKy = 0;
     private int boDemVeLuot = 0; // bộ đếm riêng cho vé lượt
+    private long doanhThuVeDinhKyHomNay = 0;
+    private String nguoiDungHienTai = null;
+
+    public void setNguoiDungHienTai(String tenDangNhap) {
+        this.nguoiDungHienTai = tenDangNhap;
+    }
+
+    public ParkingManager() {
+        napDuLieuTuDatabase();
+    }
+
+    // Nạp cấu hình, vé định kỳ, lịch sử vé gửi xe và đồng bộ bộ đếm mã từ MySQL
+    private void napDuLieuTuDatabase() {
+        danhSachVeDinhKy.clear();
+        danhSachVeDinhKy.addAll(dao.docTatCaVeDinhKy());
+        for (MonthlyPass ve : danhSachVeDinhKy) {
+            boDemMaVeDinhKy = Math.max(boDemMaVeDinhKy, tachSoTuMa(ve.getMaVe()));
+        }
+
+        danhSachVe.clear();
+        danhSachVe.addAll(dao.docTatCaVeGuiXe());
+        for (ParkingTicket ve : danhSachVe) {
+            boDemVeLuot = Math.max(boDemVeLuot, tachSoTuMa(ve.getMaVeLuot()));
+        }
+
+        LocalDate homNay = LocalDate.now();
+        doanhThuVeDinhKyHomNay = dao.tinhDoanhThuVeDinhKy(homNay, homNay);
+    }
+
+    private int tachSoTuMa(String ma) {
+        if (ma == null) return 0;
+        String so = ma.replaceAll("\\D+", "");
+        if (so.isEmpty()) return 0;
+        try {
+            return Integer.parseInt(so);
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
+    }
+
+    // Đọc cấu hình giá và sức chứa từ MySQL, trả về [sucChuaOto, sucChuaXeMay]
+    public int[] napCauHinhHeThong() {
+        ParkingDAO.ConfigData cfg = dao.docCauHinh();
+        Car.setGiaBanNgay(cfg.giaOtoNgay);
+        Car.setGiaBanDem(cfg.giaOtoDem);
+        Motorbike.setGiaBanNgay(cfg.giaXeMayNgay);
+        Motorbike.setGiaBanDem(cfg.giaXeMayDem);
+
+        MonthlyPass.setGiaOtoTuan(cfg.giaOtoTuan);
+        MonthlyPass.setGiaOtoThang(cfg.giaOtoThang);
+        MonthlyPass.setGiaXeMayTuan(cfg.giaXeMayTuan);
+        MonthlyPass.setGiaXeMayThang(cfg.giaXeMayThang);
+
+        return new int[]{cfg.sucChuaOto, cfg.sucChuaXeMay};
+    }
+
+    public void luuCauHinhHeThong(int sucChuaOto, int sucChuaXeMay) {
+        dao.luuCauHinh(sucChuaOto, sucChuaXeMay);
+    }
+
+    // Đặt lại các xe có gio_ra IS NULL lên đúng ô đỗ khi khởi động lại app
+    public void khoiPhucXeDangDoLenBai(List<ParkingSlot> dsSlotOto, List<ParkingSlot> baiXeMay) {
+        for (ParkingTicket ve : danhSachVe) {
+            if (!ve.isActive()) continue;
+            List<ParkingSlot> nguon = ve.getMaViTri().startsWith("A") ? dsSlotOto : baiXeMay;
+            for (ParkingSlot slot : nguon) {
+                if (slot.getId().equals(ve.getMaViTri()) && slot.isEmpty()) {
+                    slot.parkVehicle(ve.getVehicle(), ve.getGioVao());
+                    break;
+                }
+            }
+        }
+    }
+
     private String sinhMaVeLuotMoi() {
         boDemVeLuot++;
         return String.format("VL-%04d", boDemVeLuot);
-    }
-    private long doanhThuVeDinhKyHomNay = 0;
-
-    public ParkingManager() {
-        taoDuLieuMauVeDinhKy();
-    }
-
-    //demo
-    private void taoDuLieuMauVeDinhKy() {
-        LocalDate homNay = LocalDate.now();
-        danhSachVeDinhKy.add(new MonthlyPass(sinhMaVeDinhKyMoi(), "30A-69696", "Ô tô", "Nguyễn Tiến Đạt",
-                "0936363636", "Vé tháng", homNay.minusDays(5), homNay.plusDays(25)));
-        danhSachVeDinhKy.add(new MonthlyPass(sinhMaVeDinhKyMoi(), "37B1-54321", "Xe máy", "Hoàng Minh Hải",
-                "0937373737", "Vé tuần", homNay.minusDays(5), homNay.plusDays(2)));
-        danhSachVeDinhKy.add(new MonthlyPass(sinhMaVeDinhKyMoi(), "18A-36367", "Ô tô", "Vũ Việt Anh",
-                "0987654321", "Vé tháng", homNay.minusDays(40), homNay.minusDays(10)));
     }
 
     private String sinhMaVeDinhKyMoi() {
@@ -44,7 +105,7 @@ public class ParkingManager {
         return new ArrayList<>(danhSachVeDinhKy);
     }
 
-    //tìm vé định kỳ còn hạn theo biển số
+    // tìm vé định kỳ còn hạn theo biển số
     public MonthlyPass timVeDinhKyHieuLuc(String bienSo) {
         if (bienSo == null || bienSo.trim().isEmpty()) return null;
         String bienChuan = chuanHoaBienSo(bienSo);
@@ -56,7 +117,7 @@ public class ParkingManager {
         return null;
     }
 
-    //tìm vé định kỳ còn hạn khớp cả biển số lẫn loại xe
+    // tìm vé định kỳ còn hạn khớp cả biển số lẫn loại xe
     public MonthlyPass timVeDinhKyHieuLuc(String bienSo, String loaiXe) {
         MonthlyPass ve = timVeDinhKyHieuLuc(bienSo);
         if (ve != null && ve.getLoaiXe().equalsIgnoreCase(loaiXe)) {
@@ -67,7 +128,7 @@ public class ParkingManager {
 
     public MonthlyPass dangKyVeDinhKy(String bienSo, String loaiXe, String chuXe,
                                       String soDienThoai, String loaiVe) {
-        //chặn đăng ký trùng biển số nếu đang có vé còn hạn
+        // chặn đăng ký trùng biển số nếu đang có vé còn hạn
         MonthlyPass dangHoatDong = timVeDinhKyHieuLuc(bienSo);
         if (dangHoatDong != null) {
             throw new IllegalArgumentException(
@@ -76,7 +137,7 @@ public class ParkingManager {
                             + ").\nHãy chọn vé đó để gia hạn!"
             );
         }
-// chặn nếu biển số đang gửi trong bãi với loại xe khác
+        // chặn nếu biển số đang gửi trong bãi với loại xe khác
         String bienChuan = chuanHoaBienSo(bienSo);
         for (ParkingTicket ve : danhSachVe) {
             if (ve.isActive()
@@ -92,14 +153,23 @@ public class ParkingManager {
         MonthlyPass veMoi = new MonthlyPass(
                 sinhMaVeDinhKyMoi(), bienSo, loaiXe, chuXe, soDienThoai, loaiVe, LocalDate.now()
         );
-        danhSachVeDinhKy.add(0, veMoi); //đưa vé mới lên đầu
-        doanhThuVeDinhKyHomNay += veMoi.getPhiDaThu(); //cộng luôn vào doanh thu hôm nay
+        dao.themVeDinhKy(veMoi);
+        dao.themGiaoDichVeDinhKy(veMoi.getMaVe(), "DANG_KY", veMoi.getPhiDaThu(), LocalDateTime.now(), nguoiDungHienTai);
+
+        danhSachVeDinhKy.add(0, veMoi); // đưa vé mới lên đầu
+        doanhThuVeDinhKyHomNay += veMoi.getPhiDaThu(); // cộng luôn vào doanh thu hôm nay
         dongBoVeDangGuiVoiVeDinhKy(veMoi);
         return veMoi;
     }
 
+    // Lưu chỉnh sửa tên chủ xe / SĐT của vé định kỳ xuống MySQL
+    public void capNhatThongTinVeDinhKy(MonthlyPass ve) {
+        if (ve == null) return;
+        dao.capNhatVeDinhKy(ve);
+    }
+
     public long giaHanVeDinhKy(MonthlyPass ve) {
-        //chặn gia hạn vé cũ đã hết hạn nếu biển số này đang có một vé khác còn hiệu lực
+        // chặn gia hạn vé cũ đã hết hạn nếu biển số này đang có một vé khác còn hiệu lực
         MonthlyPass veTrung = timVeDinhKyHieuLuc(ve.getBienSo());
         if (veTrung != null && veTrung != ve) {
             throw new IllegalArgumentException(
@@ -107,12 +177,15 @@ public class ParkingManager {
             );
         }
         long phi = ve.giaHan();
+        dao.capNhatVeDinhKy(ve);
+        dao.themGiaoDichVeDinhKy(ve.getMaVe(), "GIA_HAN", phi, LocalDateTime.now(), nguoiDungHienTai);
+
         doanhThuVeDinhKyHomNay += phi;
         dongBoVeDangGuiVoiVeDinhKy(ve);
         return phi;
     }
 
-    //nếu xe đang gửi trong bãi rồi mới đi đăng ký/gia hạn -> tự áp dụng miễn phí ngay
+    // nếu xe đang gửi trong bãi rồi mới đi đăng ký/gia hạn -> tự áp dụng miễn phí ngay và đồng bộ DB
     private void dongBoVeDangGuiVoiVeDinhKy(MonthlyPass pass) {
         String bienPass = chuanHoaBienSo(pass.getBienSo());
         for (ParkingTicket ve : danhSachVe) {
@@ -120,6 +193,7 @@ public class ParkingManager {
                     && chuanHoaBienSo(ve.getVehicle().getBienSo()).equals(bienPass)
                     && ve.getVehicle().getLoaiXe().equalsIgnoreCase(pass.getLoaiXe())) {
                 ve.ganVeDinhKy(pass);
+                dao.capNhatThongTinVeGuiXe(ve);
             }
         }
     }
@@ -133,14 +207,14 @@ public class ParkingManager {
         return null;
     }
 
-    public ParkingTicket checkIn(ParkingSlot slot, Vehicle xe){
-        if(!slot.isEmpty()){
+    public ParkingTicket checkIn(ParkingSlot slot, Vehicle xe) {
+        if (!slot.isEmpty()) {
             throw new IllegalStateException("Vị trí đã có xe!");
         }
-        if (xe==null){
+        if (xe == null) {
             throw new IllegalArgumentException("Xe không hợp lệ!");
         }
-        //cặn trùng biển số đang gửi trong bãi
+        // chặn trùng biển số đang gửi trong bãi
         String bienMoi = chuanHoaBienSo(xe.getBienSo());
         for (ParkingTicket veDangGui : danhSachVe) {
             if (veDangGui.isActive()) {
@@ -158,27 +232,29 @@ public class ParkingManager {
         }
         // chặn nếu biển số đã có vé định kỳ của loại xe khác
         kiemTraLechLoaiXeVoiVeDinhKy(xe);
+
         slot.parkVehicle(xe);
-        //tự động kiểm tra xem xe vào bãi có vé định kỳ còn hạn không
         MonthlyPass veDK = timVeDinhKyHieuLuc(xe.getBienSo(), xe.getLoaiXe());
-        String maVeLuot = (veDK == null) ? sinhMaVeLuotMoi() : null; // chỉ sinh mã lượt nếu không có vé định kỳ
+        String maVeLuot = (veDK == null) ? sinhMaVeLuotMoi() : null;
         ParkingTicket ve = new ParkingTicket(xe, slot.getId(), slot.getThoiGianVao(), veDK, maVeLuot);
+
+        dao.themVeGuiXe(ve);
         danhSachVe.add(ve);
         return ve;
     }
 
-    public ParkingTicket checkOut(ParkingSlot slot){
-        if(slot.isEmpty()){
+    public ParkingTicket checkOut(ParkingSlot slot) {
+        if (slot.isEmpty()) {
             throw new IllegalStateException("Vị trí đang trống!");
         }
-        for(ParkingTicket ve:danhSachVe){
-            if(ve.isActive()&&ve.getMaViTri().equals(slot.getId())){
-                //kiểm tra lại lần cuối phòng trường hợp vừa đăng ký/gia hạn xong trước khi ra
+        for (ParkingTicket ve : danhSachVe) {
+            if (ve.isActive() && ve.getMaViTri().equals(slot.getId())) {
                 MonthlyPass veDK = timVeDinhKyHieuLuc(ve.getVehicle().getBienSo(), ve.getVehicle().getLoaiXe());
                 if (veDK != null) {
                     ve.ganVeDinhKy(veDK);
                 }
                 ve.checkout(LocalDateTime.now());
+                dao.capNhatCheckoutVeGuiXe(ve, nguoiDungHienTai);
                 slot.removeVehicle();
                 return ve;
             }
@@ -190,12 +266,10 @@ public class ParkingManager {
         return danhSachVe.size();
     }
 
-    public int getSoXeDangGui(){
-        int dem=0;
-        for(ParkingTicket ve : danhSachVe){
-            if (ve.isActive()){
-                dem++;
-            }
+    public int getSoXeDangGui() {
+        int dem = 0;
+        for (ParkingTicket ve : danhSachVe) {
+            if (ve.isActive()) dem++;
         }
         return dem;
     }
@@ -204,19 +278,17 @@ public class ParkingManager {
         long tongTien = doanhThuVeDinhKyHomNay;
         LocalDate homNay = LocalDate.now();
         for (ParkingTicket ve : danhSachVe) {
-            if (!ve.isActive() && ve.getGioRa().toLocalDate().equals(homNay)) {//kiểm tra xe được trả trong hôm nay.
+            if (!ve.isActive() && ve.getGioRa().toLocalDate().equals(homNay)) {
                 tongTien += ve.getPhiGui();
             }
         }
         return tongTien;
     }
 
-    //tách doanh thu vé định kỳ hôm nay cho tab Thống kê
     public long getDoanhThuVeDinhKyHomNay() {
         return doanhThuVeDinhKyHomNay;
     }
 
-    //tách doanh thu vé lượt Ô tô đã trả trong hôm nay
     public long getDoanhThuVeLuotOtoHomNay() {
         long tong = 0;
         LocalDate homNay = LocalDate.now();
@@ -230,7 +302,6 @@ public class ParkingManager {
         return tong;
     }
 
-    //tách doanh thu vé lượt Xe máy đã trả trong hôm nay
     public long getDoanhThuVeLuotXeMayHomNay() {
         long tong = 0;
         LocalDate homNay = LocalDate.now();
@@ -243,21 +314,30 @@ public class ParkingManager {
         }
         return tong;
     }
+    //thống kê doanh thu và lượt gửi theo khoảng ngày trực tiếp từ MySQL
+    public ParkingDAO.RevenueSummary getThongKeTheoKhoangNgay(LocalDate tuNgay, LocalDate denNgay) {
+        return dao.docThongKeDoanhThu(tuNgay, denNgay);
+    }
+
+    //doanh thu từng ngày trong n ngày gần nhất cho biểu đồ cột
+    public Map<LocalDate, Long> getDoanhThuTheoNgay(int soNgay) {
+        return dao.docDoanhThuTheoNgay(soNgay);
+    }
+    public List<ParkingDAO.RevenueRecord> getChiTietGiaoDichThu(LocalDate tuNgay, LocalDate denNgay) {
+        return dao.docChiTietGiaoDichThu(tuNgay, denNgay);
+    }
 
     public ArrayList<ParkingTicket> getDanhSachVe() {
         return new ArrayList<>(danhSachVe);
     }
 
-    public void suaThongTinXe(ParkingSlot slot, Vehicle xeMoi) {//edit xe đang gửi
-        // 1. Kiem tra du lieu
+    public void suaThongTinXe(ParkingSlot slot, Vehicle xeMoi) {
         if (slot == null || slot.isEmpty()) {
             throw new IllegalStateException("Vị trí không có xe!");
         }
-        if (xeMoi == null || xeMoi.getBienSo() == null
-                || xeMoi.getBienSo().trim().isEmpty()) {
+        if (xeMoi == null || xeMoi.getBienSo() == null || xeMoi.getBienSo().trim().isEmpty()) {
             throw new IllegalArgumentException("Biển số không hợp lệ!");
         }
-        // 2. Tim ve dang gui cua vi tri
         ParkingTicket veCanSua = null;
         for (ParkingTicket ve : danhSachVe) {
             if (ve.isActive() && ve.getMaViTri().equals(slot.getId())) {
@@ -266,36 +346,29 @@ public class ParkingManager {
             }
         }
         if (veCanSua == null) {
-            throw new IllegalStateException(
-                    "Không tìm thấy vé đang gửi!"
-            );
+            throw new IllegalStateException("Không tìm thấy vé đang gửi!");
         }
-        // 3. Kiem tra bien so co trung voi xe khac khong
         String bienMoi = chuanHoaBienSo(xeMoi.getBienSo());
         for (ParkingTicket ve : danhSachVe) {
             if (ve.isActive() && ve != veCanSua) {
                 String bienCu = chuanHoaBienSo(ve.getVehicle().getBienSo());
                 if (bienMoi.equals(bienCu)) {
-                    throw new IllegalArgumentException(
-                            "Biển số đã tồn tại trong bãi!"
-                    );
+                    throw new IllegalArgumentException("Biển số đã tồn tại trong bãi!");
                 }
             }
         }
-        // 4. Cap nhat dong bo
-        // chặn nếu biển số đã có vé định kỳ của loại xe khác
         kiemTraLechLoaiXeVoiVeDinhKy(xeMoi);
         slot.capNhatXe(xeMoi);
         veCanSua.capNhatXe(xeMoi);
-        //cập nhật lại liên kết vé định kỳ theo biển số/loại xe mới
+
         MonthlyPass veDKMoi = timVeDinhKyHieuLuc(xeMoi.getBienSo(), xeMoi.getLoaiXe());
         veCanSua.ganVeDinhKy(veDKMoi);
-        //nếu trước đó là xe vé tháng, chưa có mã lượt -> cấp mã lượt
         if (veDKMoi == null && "----".equals(veCanSua.getMaVeHienThi())) {
             veCanSua.setMaVeLuot(sinhMaVeLuotMoi());
         }
+        dao.capNhatThongTinVeGuiXe(veCanSua);
     }
-    //chặn nhận hoặc sửa thành loại xe khác với vé định kỳ đang có hiệu lực
+
     private void kiemTraLechLoaiXeVoiVeDinhKy(Vehicle xe) {
         MonthlyPass veDK = timVeDinhKyHieuLuc(xe.getBienSo());
         if (veDK != null && !veDK.getLoaiXe().equalsIgnoreCase(xe.getLoaiXe())) {
@@ -306,6 +379,7 @@ public class ParkingManager {
             );
         }
     }
+
     private String chuanHoaBienSo(String bienSo) {
         return bienSo.toUpperCase(java.util.Locale.ROOT)
                 .replaceAll("[\\s.-]", "");

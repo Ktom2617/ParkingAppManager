@@ -45,6 +45,13 @@ public class MonthlyPass {
         this(maVe, bienSo, loaiXe, chuXe, soDienThoai, loaiVe, ngayDangKy);
         this.ngayHetHan = ngayHetHan;
     }
+    //constructor nạp dữ liệu từ MySQL (giữ nguyên tổng phí đã thu)
+    public MonthlyPass(String maVe, String bienSo, String loaiXe, String chuXe,
+                       String soDienThoai, String loaiVe, LocalDate ngayDangKy,
+                       LocalDate ngayHetHan, long phiDaThu) {
+        this(maVe, bienSo, loaiXe, chuXe, soDienThoai, loaiVe, ngayDangKy, ngayHetHan);
+        this.phiDaThu = phiDaThu;
+    }
 
     public static long tinhGiaVe(String loaiXe, String loaiVe) {
         boolean laOto = "Ô tô".equals(loaiXe);

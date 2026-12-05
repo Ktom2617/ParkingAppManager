@@ -1,54 +1,116 @@
 package code;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
-//MODULE CÀI ĐẶT BIỂU PHÍ & SỨC CHỨA BÃI XE
+// MODULE CÀI ĐẶT BIỂU PHÍ, SỨC CHỨA & QUẢN LÝ TÀI KHOẢN NHÂN SỰ
 public class SettingsPanel extends JPanel {
     private static final Color NEN_CHINH = new Color(17, 20, 22);
+    private static final Color NEN_CARD = new Color(26, 30, 33);
     private static final Color NEN_INPUT = new Color(34, 39, 43);
+    private static final Color NEN_CHON = new Color(53, 60, 66);
     private static final Color VIEN_KE = new Color(50, 58, 63);
     private static final Color CHU_CHINH = new Color(231, 234, 235);
     private static final Color CHU_PHU = new Color(152, 162, 168);
     private static final Color MAU_VANG = new Color(242, 183, 5);
     private static final Color MAU_NUT_XANH = new Color(31, 127, 70);
+    private static final Color MAU_XANH_LA = new Color(31, 230, 71);
+    private static final Color MAU_XANH_DUONG = new Color(59, 130, 246);
+    private static final Color MAU_DO = new Color(220, 53, 69);
 
-    //đồng bộ cài đặt về ParkingFrame, kiểm tra sức chứa trước rồi mới áp giá
+    // đồng bộ cài đặt về ParkingFrame, kiểm tra sức chứa trước rồi mới áp giá
     public interface SettingsApplyCallback {
         void onApply(int sucChuaOtoMoi, int sucChuaXeMayMoi, Runnable apDungGia);
     }
 
     private final SettingsApplyCallback onApply;
+    private final UserAccount nguoiDungHienTai;
+    private final AccountDAO accountDAO = new AccountDAO();
 
-    //ô nhập biểu phí vé lượt
+    // ô nhập biểu phí vé lượt
     private JTextField txtOtoNgay;
     private JTextField txtOtoDem;
     private JTextField txtXeMayNgay;
     private JTextField txtXeMayDem;
 
-    //ô nhập biểu phí vé định kỳ
+    // ô nhập biểu phí vé định kỳ
     private JTextField txtOtoTuan;
     private JTextField txtOtoThang;
     private JTextField txtXeMayTuan;
     private JTextField txtXeMayThang;
 
-    //box chọn sức chứa
+    // box chọn sức chứa
     private JSpinner spnSucChuaOto;
     private JSpinner spnSucChuaXeMay;
 
+    // thành phần tab Quản lý tài khoản
+    private DefaultTableModel modelTaiKhoan;
+    private JTable bangTaiKhoan;
+    private JLabel lblTongTaiKhoan;
+    private JButton btnKhoaMo;
+    private JButton btnDatLaiMK;
+    private JButton btnXoaTK;
+    private List<UserAccount> dsTaiKhoan = new ArrayList<>();
+
     public SettingsPanel(int sucChuaOtoBanDau, int sucChuaXeMayBanDau, SettingsApplyCallback onApply) {
-        super(new BorderLayout());
+        this(sucChuaOtoBanDau, sucChuaXeMayBanDau, null, onApply);
+    }
+
+    public SettingsPanel(int sucChuaOtoBanDau, int sucChuaXeMayBanDau,
+                         UserAccount nguoiDungHienTai, SettingsApplyCallback onApply) {
+        super(new BorderLayout(0, 14));
+        this.nguoiDungHienTai = nguoiDungHienTai;
         this.onApply = onApply;
+
         setBackground(NEN_CHINH);
+        setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
 
-        JPanel noiDung = new ScrollableSettingsPanel(new BorderLayout(0, 16));
+        // 1. Header chung
+        add(taoHeader(), BorderLayout.NORTH);
+
+        // 2. Hai tab con: Biểu phí & Sức chứa | Tài khoản nhân sự
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.putClientProperty("JTabbedPane.style", "showTabSeparators: true");
+        tabs.setFont(AppFonts.bodyBold(15f));
+
+        tabs.addTab("BIỂU PHÍ & SỨC CHỨA", taoTabBieuPhiSucChua(sucChuaOtoBanDau, sucChuaXeMayBanDau));
+        tabs.addTab("TÀI KHOẢN NHÂN SỰ", taoTabTaiKhoan());
+
+        tabs.addChangeListener(e -> {
+            if (tabs.getSelectedIndex() == 1) {
+                napDanhSachTaiKhoan();
+            }
+        });
+
+        add(tabs, BorderLayout.CENTER);
+        napGiaTriHienTai(sucChuaOtoBanDau, sucChuaXeMayBanDau);
+        napDanhSachTaiKhoan();
+    }
+
+    private JPanel taoHeader() {
+        JPanel header = new JPanel(new BorderLayout(16, 0));
+        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+        header.putClientProperty("FlatLaf.style", "arc: 18; background: #1A1E21");
+
+        JLabel tieuDe = new JLabel("CÀI ĐẶT HỆ THỐNG");
+        tieuDe.setFont(AppFonts.display(26f));
+        tieuDe.setForeground(CHU_CHINH);
+
+        header.add(tieuDe, BorderLayout.WEST);
+        return header;
+    }
+
+    // ==================== TAB 1: BIỂU PHÍ & SỨC CHỨA ====================
+    private JComponent taoTabBieuPhiSucChua(int sucChuaOtoBanDau, int sucChuaXeMayBanDau) {
+        JPanel noiDung = new ScrollableSettingsPanel(new BorderLayout());
         noiDung.setBackground(NEN_CHINH);
-        noiDung.setBorder(BorderFactory.createEmptyBorder(18, 20, 24, 20));
+        noiDung.setBorder(BorderFactory.createEmptyBorder(14, 2, 16, 2));
 
-        // 1. Header
-        noiDung.add(taoHeader(), BorderLayout.NORTH);
-
-        // 2. Thân chính gồm 3 thẻ cấu hình
         JPanel thanChinh = new JPanel();
         thanChinh.setLayout(new BoxLayout(thanChinh, BoxLayout.Y_AXIS));
         thanChinh.setOpaque(false);
@@ -73,31 +135,432 @@ public class SettingsPanel extends JPanel {
         thanChinh.add(Box.createVerticalStrut(18));
         thanChinh.add(thanhNut);
 
-        noiDung.add(thanChinh, BorderLayout.CENTER);
+        noiDung.add(thanChinh, BorderLayout.NORTH);
 
         JScrollPane scroll = new JScrollPane(noiDung);
         scroll.setBorder(null);
         scroll.getViewport().setBackground(NEN_CHINH);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(20);
-
-        add(scroll, BorderLayout.CENTER);
-        napGiaTriHienTai(sucChuaOtoBanDau, sucChuaXeMayBanDau);
+        return scroll;
     }
 
-    private JPanel taoHeader() {
-        JPanel header = new JPanel(new BorderLayout(16, 0));
-        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
-        header.putClientProperty("FlatLaf.style", "arc: 18; background: #1A1E21");
+    // ==================== TAB 2: QUẢN LÝ TÀI KHOẢN NHÂN SỰ ====================
+    private JPanel taoTabTaiKhoan() {
+        JPanel bocNgoai = new JPanel(new BorderLayout());
+        bocNgoai.setBackground(NEN_CHINH);
+        bocNgoai.setBorder(BorderFactory.createEmptyBorder(14, 2, 4, 2));
 
-        JLabel tieuDe = new JLabel("CÀI ĐẶT HỆ THỐNG");
-        tieuDe.setFont(AppFonts.display(26f));
-        tieuDe.setForeground(CHU_CHINH);
+        JPanel card = new JPanel(new BorderLayout(0, 14));
+        card.setBorder(BorderFactory.createEmptyBorder(18, 22, 20, 22));
+        card.putClientProperty("FlatLaf.style", "arc: 18; background: #1A1E21");
 
-        header.add(tieuDe, BorderLayout.WEST);
-        return header;
+        // 1. Thanh tiêu đề + nút Thêm tài khoản
+        JPanel topBar = new JPanel(new BorderLayout(12, 0));
+        topBar.setOpaque(false);
+        topBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, VIEN_KE),
+                BorderFactory.createEmptyBorder(0, 0, 12, 0)
+        ));
+
+        JPanel cumTrai = new JPanel(new GridLayout(2, 1, 0, 2));
+        cumTrai.setOpaque(false);
+        JLabel lblTieuDe = new JLabel("DANH SÁCH TÀI KHOẢN");
+        lblTieuDe.setFont(AppFonts.display(20f));
+        lblTieuDe.setForeground(CHU_CHINH);
+
+        lblTongTaiKhoan = new JLabel("Tổng: 0 tài khoản");
+        lblTongTaiKhoan.setFont(AppFonts.body(13f));
+        lblTongTaiKhoan.setForeground(CHU_PHU);
+        cumTrai.add(lblTieuDe);
+        cumTrai.add(lblTongTaiKhoan);
+
+        JButton btnThem = new JButton("+ THÊM TÀI KHOẢN");
+        btnThem.setPreferredSize(new Dimension(180, 40));
+        btnThem.setBackground(MAU_NUT_XANH);
+        btnThem.setForeground(Color.WHITE);
+        btnThem.setFont(AppFonts.bodyBold(13f));
+        btnThem.setFocusPainted(false);
+        btnThem.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnThem.putClientProperty("JButton.buttonType", "roundRect");
+        btnThem.addActionListener(e -> xuLyThemTaiKhoan());
+
+        JPanel bocNutThem = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 2));
+        bocNutThem.setOpaque(false);
+        bocNutThem.add(btnThem);
+
+        topBar.add(cumTrai, BorderLayout.WEST);
+        topBar.add(bocNutThem, BorderLayout.EAST);
+
+        // 2. Bảng danh sách tài khoản
+        String[] cot = {"TÊN ĐĂNG NHẬP", "HỌ TÊN", "VAI TRÒ", "TRẠNG THÁI"};
+        modelTaiKhoan = new DefaultTableModel(cot, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) { return false; }
+        };
+
+        bangTaiKhoan = new JTable(modelTaiKhoan);
+        bangTaiKhoan.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        bangTaiKhoan.setBackground(NEN_CARD);
+        bangTaiKhoan.setForeground(CHU_CHINH);
+        bangTaiKhoan.setSelectionBackground(NEN_CHON);
+        bangTaiKhoan.setSelectionForeground(CHU_CHINH);
+        bangTaiKhoan.setRowHeight(46);
+        bangTaiKhoan.setFont(AppFonts.body(14f));
+        bangTaiKhoan.setShowVerticalLines(false);
+        bangTaiKhoan.setShowHorizontalLines(true);
+        bangTaiKhoan.setGridColor(new Color(38, 44, 49));
+        bangTaiKhoan.setIntercellSpacing(new Dimension(0, 1));
+        bangTaiKhoan.setFocusable(false);
+        bangTaiKhoan.setFillsViewportHeight(true);
+        bangTaiKhoan.putClientProperty("JTable.rowHover", false);
+        bangTaiKhoan.putClientProperty("FlatLaf.style", "hoverBackground: null");
+
+        JTableHeader headerBang = bangTaiKhoan.getTableHeader();
+        headerBang.setReorderingAllowed(false);
+        headerBang.setPreferredSize(new Dimension(0, 38));
+        headerBang.putClientProperty("FlatLaf.style", "hoverBackground: null; pressedBackground: null");
+        headerBang.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus, int row, int column) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, false, false, row, column);
+                lbl.setBackground(NEN_CARD);
+                lbl.setForeground(CHU_PHU);
+                lbl.setFont(AppFonts.bodyBold(13f));
+                lbl.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 2, 0, VIEN_KE),
+                        BorderFactory.createEmptyBorder(0, 14, 0, 14)
+                ));
+                return lbl;
+            }
+        });
+
+        DefaultTableCellRenderer cellRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus, int row, int column) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
+                lbl.setBackground(isSelected ? NEN_CHON : NEN_CARD);
+                lbl.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
+
+                UserAccount tk = (row >= 0 && row < dsTaiKhoan.size()) ? dsTaiKhoan.get(row) : null;
+                if (column == 0) {
+                    lbl.setFont(AppFonts.bodyBold(14f));
+                    lbl.setForeground(isSelected ? MAU_VANG : CHU_CHINH);
+                } else if (column == 2 && tk != null) {
+                    lbl.setFont(AppFonts.bodyBold(13f));
+                    lbl.setForeground(tk.isAdmin() ? MAU_VANG : MAU_XANH_DUONG);
+                } else if (column == 3 && tk != null) {
+                    lbl.setFont(AppFonts.bodyBold(13f));
+                    lbl.setForeground(tk.isHoatDong() ? MAU_XANH_LA : MAU_DO);
+                } else {
+                    lbl.setFont(AppFonts.body(14f));
+                    lbl.setForeground(CHU_CHINH);
+                }
+                return lbl;
+            }
+        };
+        for (int c = 0; c < bangTaiKhoan.getColumnCount(); c++) {
+            bangTaiKhoan.getColumnModel().getColumn(c).setCellRenderer(cellRenderer);
+        }
+
+        bangTaiKhoan.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                capNhatTrangThaiNutTaiKhoan();
+            }
+        });
+
+        JScrollPane scrollBang = new JScrollPane(bangTaiKhoan);
+        scrollBang.getViewport().setBackground(NEN_CARD);
+        scrollBang.setBorder(BorderFactory.createLineBorder(VIEN_KE));
+
+        // 3. Thanh nút thao tác phía dưới bảng
+        JPanel bottomBar = new JPanel(new BorderLayout());
+        bottomBar.setOpaque(false);
+        bottomBar.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+
+        JLabel lblGhiChu = new JLabel("hello");
+        lblGhiChu.setFont(AppFonts.body(12f));
+        lblGhiChu.setForeground(CHU_PHU);
+
+        JPanel nhomNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        nhomNut.setOpaque(false);
+
+        btnKhoaMo = new JButton("KHÓA / MỞ KHÓA");
+        btnKhoaMo.setPreferredSize(new Dimension(175, 42));
+        btnKhoaMo.setBackground(NEN_INPUT);
+        btnKhoaMo.setForeground(CHU_CHINH);
+        btnKhoaMo.setFont(AppFonts.bodyBold(13f));
+        btnKhoaMo.setFocusPainted(false);
+        btnKhoaMo.setEnabled(false);
+        btnKhoaMo.putClientProperty("JButton.buttonType", "roundRect");
+        btnKhoaMo.addActionListener(e -> xuLyKhoaMoTaiKhoan());
+
+        btnDatLaiMK = new JButton("ĐẶT LẠI MẬT KHẨU");
+        btnDatLaiMK.setPreferredSize(new Dimension(175, 42));
+        btnDatLaiMK.setBackground(MAU_VANG);
+        btnDatLaiMK.setForeground(new Color(28, 22, 0));
+        btnDatLaiMK.setFont(AppFonts.bodyBold(13f));
+        btnDatLaiMK.setFocusPainted(false);
+        btnDatLaiMK.setEnabled(false);
+        btnDatLaiMK.putClientProperty("JButton.buttonType", "roundRect");
+        btnDatLaiMK.addActionListener(e -> xuLyDatLaiMatKhau());
+
+        btnXoaTK = new JButton("XÓA TÀI KHOẢN");
+        btnXoaTK.setPreferredSize(new Dimension(155, 42));
+        btnXoaTK.setBackground(NEN_INPUT);
+        btnXoaTK.setForeground(CHU_PHU);
+        btnXoaTK.setFont(AppFonts.bodyBold(13f));
+        btnXoaTK.setFocusPainted(false);
+        btnXoaTK.setEnabled(false);
+        btnXoaTK.putClientProperty("JButton.buttonType", "roundRect");
+        btnXoaTK.addActionListener(e -> xuLyXoaTaiKhoan());
+
+        nhomNut.add(btnKhoaMo);
+        nhomNut.add(btnDatLaiMK);
+        nhomNut.add(btnXoaTK);
+
+        nhomNut.add(btnKhoaMo);
+        nhomNut.add(btnDatLaiMK);
+
+        bottomBar.add(lblGhiChu, BorderLayout.WEST);
+        bottomBar.add(nhomNut, BorderLayout.EAST);
+
+        card.add(topBar, BorderLayout.NORTH);
+        card.add(scrollBang, BorderLayout.CENTER);
+        card.add(bottomBar, BorderLayout.SOUTH);
+
+        bocNgoai.add(card, BorderLayout.CENTER);
+        return bocNgoai;
     }
 
+    private void napDanhSachTaiKhoan() {
+        if (modelTaiKhoan == null) return;
+        dsTaiKhoan = accountDAO.docTatCaTaiKhoan();
+        modelTaiKhoan.setRowCount(0);
+
+        for (UserAccount tk : dsTaiKhoan) {
+            boolean laChinhMinh = (nguoiDungHienTai != null && tk.getId() == nguoiDungHienTai.getId());
+            String tenDN = tk.getTenDangNhap() + (laChinhMinh ? "  (Bạn)" : "");
+            String trangThai = tk.isHoatDong() ? "● Hoạt động" : "● Đã khóa";
+            modelTaiKhoan.addRow(new Object[]{
+                    tenDN,
+                    tk.getHoTen(),
+                    tk.getTenVaiTroHienThi(),
+                    trangThai
+            });
+        }
+        lblTongTaiKhoan.setText("Tổng: " + dsTaiKhoan.size() + " tài khoản");
+        capNhatTrangThaiNutTaiKhoan();
+    }
+
+    private void capNhatTrangThaiNutTaiKhoan() {
+        int row = bangTaiKhoan.getSelectedRow();
+        if (row < 0 || row >= dsTaiKhoan.size()) {
+            btnKhoaMo.setEnabled(false);
+            btnKhoaMo.setText("KHÓA / MỞ KHÓA");
+            btnKhoaMo.setBackground(NEN_INPUT);
+            btnKhoaMo.setForeground(CHU_PHU);
+
+            btnDatLaiMK.setEnabled(false);
+
+            btnXoaTK.setEnabled(false);
+            btnXoaTK.setBackground(NEN_INPUT);
+            btnXoaTK.setForeground(CHU_PHU);
+            return;
+        }
+
+        UserAccount tk = dsTaiKhoan.get(row);
+        boolean khongDuocTacDong = tk.isAdmin()
+                || (nguoiDungHienTai != null && tk.getId() == nguoiDungHienTai.getId());
+
+        btnDatLaiMK.setEnabled(true);
+        if (khongDuocTacDong) {
+            btnKhoaMo.setEnabled(false);
+            btnKhoaMo.setText("TÀI KHOẢN QUẢN LÝ");
+            btnKhoaMo.setBackground(NEN_INPUT);
+            btnKhoaMo.setForeground(CHU_PHU);
+
+            btnXoaTK.setEnabled(false);
+            btnXoaTK.setBackground(NEN_INPUT);
+            btnXoaTK.setForeground(CHU_PHU);
+        } else {
+            if (tk.isHoatDong()) {
+                btnKhoaMo.setEnabled(true);
+                btnKhoaMo.setText("KHÓA TÀI KHOẢN");
+                btnKhoaMo.setBackground(new Color(217, 119, 6));
+                btnKhoaMo.setForeground(Color.WHITE);
+            } else {
+                btnKhoaMo.setEnabled(true);
+                btnKhoaMo.setText("MỞ KHÓA TÀI KHOẢN");
+                btnKhoaMo.setBackground(MAU_NUT_XANH);
+                btnKhoaMo.setForeground(Color.WHITE);
+            }
+            btnXoaTK.setEnabled(true);
+            btnXoaTK.setBackground(MAU_DO);
+            btnXoaTK.setForeground(Color.WHITE);
+        }
+    }
+
+    private void xuLyThemTaiKhoan() {
+        JTextField txtUser = taoTextField("Lưu ý không có dấu, không cách!!!");
+        JTextField txtHoTen = taoTextField("VD: Độ Mixi");
+        JPasswordField txtPass = new JPasswordField();
+        txtPass.setPreferredSize(new Dimension(280, 40));
+        txtPass.putClientProperty("FlatLaf.style", "arc: 12; showRevealButton: true");
+        JPasswordField txtPassLai = new JPasswordField();
+        txtPassLai.setPreferredSize(new Dimension(280, 40));
+        txtPassLai.putClientProperty("FlatLaf.style", "arc: 12; showRevealButton: true");
+
+
+
+        JPanel form = new JPanel(new GridLayout(0, 1, 0, 6));
+        form.add(new JLabel("Tên đăng nhập:"));
+        form.add(txtUser);
+        form.add(new JLabel("Họ và tên:"));
+        form.add(txtHoTen);
+        form.add(new JLabel("Mật khẩu (tối thiểu 4 ký tự):"));
+        form.add(txtPass);
+        form.add(new JLabel("Nhập lại mật khẩu:"));
+        form.add(txtPassLai);
+
+        int chon = JOptionPane.showConfirmDialog(this, form, "Thêm tài khoản nhân viên mới",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (chon != JOptionPane.OK_OPTION) return;
+
+        String user = txtUser.getText().trim();
+        String hoTen = txtHoTen.getText().trim();
+        String pass = new String(txtPass.getPassword());
+        String passLai = new String(txtPassLai.getPassword());
+        String vaiTro = "STAFF";
+
+        if (user.isEmpty() || hoTen.isEmpty() || pass.isEmpty()) {
+            ToastNotification.warning(this, "Vui lòng nhập đầy đủ Tên đăng nhập, Họ tên và Mật khẩu!");
+            return;
+        }
+        if (user.contains(" ")) {
+            ToastNotification.warning(this, "Tên đăng nhập không được chứa khoảng trắng!");
+            return;
+        }
+        if (pass.length() < 4) {
+            ToastNotification.warning(this, "Mật khẩu phải có ít nhất 4 ký tự!");
+            return;
+        }
+        if (!pass.equals(passLai)) {
+            ToastNotification.warning(this, "Mật khẩu nhập lại không khớp!");
+            return;
+        }
+
+        try {
+            accountDAO.themTaiKhoan(user, pass, hoTen, vaiTro);
+            napDanhSachTaiKhoan();
+            ToastNotification.success(this, "Đã tạo tài khoản nhân viên " + user + "!");
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Không thể tạo tài khoản", JOptionPane.WARNING_MESSAGE);
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void xuLyKhoaMoTaiKhoan() {
+        int row = bangTaiKhoan.getSelectedRow();
+        if (row < 0 || row >= dsTaiKhoan.size()) return;
+        UserAccount tk = dsTaiKhoan.get(row);
+
+        // Chốt chặn không cho tự khóa tài khoản đang đăng nhập
+        if (nguoiDungHienTai != null && tk.getId() == nguoiDungHienTai.getId()) {
+            ToastNotification.warning(this, "Không thể tự khóa tài khoản đang đăng nhập!");
+            return;
+        }
+
+        boolean trangThaiMoi = !tk.isHoatDong();
+        String hanhDong = trangThaiMoi ? "mở khóa" : "khóa";
+        int chon = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc muốn " + hanhDong + " tài khoản '" + tk.getTenDangNhap() + "' (" + tk.getHoTen() + ")?",
+                "Xác nhận " + hanhDong, JOptionPane.YES_NO_OPTION);
+        if (chon != JOptionPane.YES_OPTION) return;
+
+        try {
+            accountDAO.capNhatTrangThai(tk.getId(), trangThaiMoi);
+            napDanhSachTaiKhoan();
+            ToastNotification.success(this, "Đã " + hanhDong + " tài khoản " + tk.getTenDangNhap() + "!");
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void xuLyXoaTaiKhoan() {
+        int row = bangTaiKhoan.getSelectedRow();
+        if (row < 0 || row >= dsTaiKhoan.size()) return;
+        UserAccount tk = dsTaiKhoan.get(row);
+
+        if (tk.isAdmin() || (nguoiDungHienTai != null && tk.getId() == nguoiDungHienTai.getId())) {
+            ToastNotification.warning(this, "Không thể xóa tài khoản Quản lý!");
+            return;
+        }
+
+        int chon = JOptionPane.showConfirmDialog(this,
+                "Xóa vĩnh viễn tài khoản nhân viên '" + tk.getTenDangNhap() + "' (" + tk.getHoTen() + ")?\n"
+                        + "Thao tác này không thể hoàn tác (chỉ lịch sử giao dịch cũ được giữ lại).",
+                "Xác nhận xóa tài khoản",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (chon != JOptionPane.YES_OPTION) return;
+
+        try {
+            accountDAO.xoaTaiKhoan(tk.getId());
+            napDanhSachTaiKhoan();
+            ToastNotification.success(this, "Đã xóa tài khoản " + tk.getTenDangNhap() + "!");
+        } catch (IllegalArgumentException ex) {
+            ToastNotification.warning(this, ex.getMessage());
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void xuLyDatLaiMatKhau() {
+        int row = bangTaiKhoan.getSelectedRow();
+        if (row < 0 || row >= dsTaiKhoan.size()) return;
+        UserAccount tk = dsTaiKhoan.get(row);
+
+        JPasswordField txtMoi = new JPasswordField();
+        txtMoi.setPreferredSize(new Dimension(260, 40));
+        txtMoi.putClientProperty("FlatLaf.style", "arc: 12; showRevealButton: true");
+        JPasswordField txtLai = new JPasswordField();
+        txtLai.setPreferredSize(new Dimension(260, 40));
+        txtLai.putClientProperty("FlatLaf.style", "arc: 12; showRevealButton: true");
+
+        JPanel form = new JPanel(new GridLayout(0, 1, 0, 8));
+        form.add(new JLabel("Mật khẩu mới cho '" + tk.getTenDangNhap() + "' (tối thiểu 4 ký tự):"));
+        form.add(txtMoi);
+        form.add(new JLabel("Nhập lại mật khẩu mới:"));
+        form.add(txtLai);
+
+        int chon = JOptionPane.showConfirmDialog(this, form, "Đặt lại mật khẩu",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (chon != JOptionPane.OK_OPTION) return;
+
+        String mkMoi = new String(txtMoi.getPassword());
+        String mkLai = new String(txtLai.getPassword());
+        if (mkMoi.length() < 4) {
+            ToastNotification.warning(this, "Mật khẩu mới phải có ít nhất 4 ký tự!");
+            return;
+        }
+        if (!mkMoi.equals(mkLai)) {
+            ToastNotification.warning(this, "Mật khẩu nhập lại không khớp!");
+            return;
+        }
+
+        try {
+            accountDAO.doiMatKhau(tk.getId(), mkMoi);
+            ToastNotification.success(this, "Đã đặt lại mật khẩu cho tài khoản " + tk.getTenDangNhap() + "!");
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Lỗi cơ sở dữ liệu", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // ==================== CÁC THẺ CÀI ĐẶT BIỂU PHÍ & SỨC CHỨA ====================
     private JPanel taoCardVeLuot() {
         JPanel grid = new JPanel(new GridLayout(2, 2, 20, 14));
         grid.setOpaque(false);
@@ -201,25 +664,24 @@ public class SettingsPanel extends JPanel {
             xmTuan = docGiaLong(txtXeMayTuan, "Xe máy - Vé tuần");
             xmThang = docGiaLong(txtXeMayThang, "Xe máy - Vé tháng");
         } catch (IllegalArgumentException ex) {
-            //Lỗi nhập liệu nhẹ (bỏ trống, sai chữ số) -> báo nhanh bằng toast vàng
             ToastNotification.warning(this, ex.getMessage());
             return;
         }
 
-            int sucChuaOtoMoi = (Integer) spnSucChuaOto.getValue();
-            int sucChuaXeMayMoi = (Integer) spnSucChuaXeMay.getValue();
+        int sucChuaOtoMoi = (Integer) spnSucChuaOto.getValue();
+        int sucChuaXeMayMoi = (Integer) spnSucChuaXeMay.getValue();
 
-            Runnable apDungGia = () -> {
-                Car.setGiaBanNgay(otoNgay);
-                Car.setGiaBanDem(otoDem);
-                Motorbike.setGiaBanNgay(xmNgay);
-                Motorbike.setGiaBanDem(xmDem);
+        Runnable apDungGia = () -> {
+            Car.setGiaBanNgay(otoNgay);
+            Car.setGiaBanDem(otoDem);
+            Motorbike.setGiaBanNgay(xmNgay);
+            Motorbike.setGiaBanDem(xmDem);
 
-                MonthlyPass.setGiaOtoTuan(otoTuan);
-                MonthlyPass.setGiaOtoThang(otoThang);
-                MonthlyPass.setGiaXeMayTuan(xmTuan);
-                MonthlyPass.setGiaXeMayThang(xmThang);
-            };
+            MonthlyPass.setGiaOtoTuan(otoTuan);
+            MonthlyPass.setGiaOtoThang(otoThang);
+            MonthlyPass.setGiaXeMayTuan(xmTuan);
+            MonthlyPass.setGiaXeMayThang(xmThang);
+        };
         try {
             if (onApply != null) {
                 onApply.onApply(sucChuaOtoMoi, sucChuaXeMayMoi, apDungGia);
@@ -258,7 +720,6 @@ public class SettingsPanel extends JPanel {
         xuLyLuuCaiDat();
     }
 
-    //đọc số tiền nhập vào
     private int docGiaInt(JTextField tf, String tenTruong) {
         long val = docGiaLong(tf, tenTruong);
         if (val > Integer.MAX_VALUE) {
@@ -283,10 +744,11 @@ public class SettingsPanel extends JPanel {
         }
     }
 
-    //ui phụ trợ
+    // ui phụ trợ
     private JPanel bocCard(String tieuDe, JPanel noiDung) {
         return bocCard(tieuDe, null, noiDung);
     }
+
     private JPanel bocCard(String tieuDe, String ghiChuPhai, JPanel noiDung) {
         JPanel card = new JPanel(new BorderLayout(0, 14));
         card.setBorder(BorderFactory.createEmptyBorder(18, 22, 20, 22));

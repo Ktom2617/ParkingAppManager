@@ -42,6 +42,11 @@ public class ParkingSlot {
             this.thoiGianVao=LocalDateTime.now();
         }
     }
+    //dùng khi khôi phục xe đang đỗ từ MySQL để giữ nguyên giờ vào gốc
+    public void parkVehicle(Vehicle xe, java.time.LocalDateTime gioVaoGoc) {
+        this.vehicle = xe;
+        this.thoiGianVao = gioVaoGoc;
+    }
     public void removeVehicle(){//bỏ xe khỏi chỗ đỗ
         this.vehicle=null;
         this.thoiGianVao = null;

@@ -476,6 +476,7 @@ public class MonthlyPassPanel extends JPanel {
 
         veDangChon.setChuXe(chuMoi);
         veDangChon.setSoDienThoai(sdtMoi);
+        quanLy.capNhatThongTinVeDinhKy(veDangChon);
         tuKhoaCu = "";
         capNhatDanhSachPhai();
         if (onDuLieuThayDoi != null) onDuLieuThayDoi.run(); // đồng bộ tên chủ xe sang bãi đỗ
